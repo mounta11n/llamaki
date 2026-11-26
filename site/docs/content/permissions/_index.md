@@ -64,6 +64,7 @@ File-write tools are pre-allowed inside the project working directory (cwd at se
 | `insert_lines` | `<cwd>/**` | Same, when the opt-in tool is enabled |
 | `task` | `*` | Subagent spawning always allowed |
 | `read` | `<state>/sessions/data/<session>/bash/**` | The calling session's [bash logs](/docs/background-tasks/#bash-logs). Subagents share their parent's session. Other sessions' logs prompt like any path outside cwd |
+| `read` | `<state>/sessions/data/<session>/webfetch/**` | The calling session's fetched pages, which `webfetch` saves when a page is too long to return whole. Same rules as the bash logs |
 
 The cwd allow stops short of Llamaki's own configuration: every `.llamaki` and legacy `.maki` folder, plus the global config directory. Files there can run at startup or decide which tools run without asking, so writes prompt even inside cwd. An explicit allow rule still covers them. An allow answer covers only that file rather than the whole folder.
 
