@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use llamaki_config::{
-    DefaultEffect, Effect, FILE_WRITE_TOOLS, PermissionRule, PermissionTarget, PermissionsConfig,
-    ProjectConfig, ToolKey, append_permission_rule,
+    DefaultEffect, Effect, FILE_WRITE_TOOLS, LEGACY_PROJECT_DIR, PROJECT_DIR, PermissionRule,
+    PermissionTarget, PermissionsConfig, ProjectConfig, ToolKey, append_permission_rule,
 };
 use llamaki_storage::blocking;
 use llamaki_storage::id::SessionRef;
@@ -545,7 +545,14 @@ impl PermissionManager {
                         info!(tool = %tool, scope = %scope, rule = ?r, "permission denied");
                         return PermissionCheck::Denied(deny_rule_reason(origin, r));
                     }
-                    Effect::Allow => has_allow |= gate.accepts(approval),
+                    // Only the builtin allow stops short of Llamaki's config. A
+                    // rule the user wrote or said yes to still covers it.
+                    Effect::Allow => {
+                        has_allow |= gate.accepts(approval)
+                            && !(origin == ORIGIN_BUILTIN
+                                && is_file_write(tool)
+                                && writes_llamaki_config(scope))
+                    }
                 }
             }
 
@@ -576,11 +583,10 @@ impl PermissionManager {
         // file lexically but somewhere else once `link` is followed.
         if !force_prompt {
             let is_plan_write = plan_path.is_some_and(|pp| {
-                matches!(tool, ToolKey::Native(name) if FILE_WRITE_TOOLS.contains(&name.as_ref()))
-                    && {
-                        let plan = normalize_scope_prefix(pp);
-                        pending.iter().all(|s| normalize_scope_prefix(s) == plan)
-                    }
+                is_file_write(tool) && {
+                    let plan = normalize_scope_prefix(pp);
+                    pending.iter().all(|s| normalize_scope_prefix(s) == plan)
+                }
             });
             if is_plan_write {
                 return PermissionCheck::Allowed;
@@ -1080,6 +1086,29 @@ fn normalize_scope_prefix(path: impl AsRef<Path>) -> PathBuf {
     llamaki_storage::paths::canonical_key(path.as_ref())
 }
 
+fn is_file_write(tool: &ToolKey) -> bool {
+    matches!(tool, ToolKey::Native(name) if FILE_WRITE_TOOLS.contains(&name.as_ref()))
+}
+
+/// Any `.llamaki` or legacy `.maki` folder (a nested project loads its own)
+/// and the global config dir. Files there run at startup or decide what runs
+/// without asking, so text the agent happens to read must never change them
+/// quietly. The path is checked as spelled too, because a project dir can be a
+/// symlink.
+fn writes_llamaki_config(scope: &str) -> bool {
+    let landing = normalize_scope_prefix(scope);
+    let in_project_dir = |path: &Path| {
+        path.components().any(|component| {
+            let name = component.as_os_str();
+            name == PROJECT_DIR || name == LEGACY_PROJECT_DIR
+        })
+    };
+    in_project_dir(Path::new(scope))
+        || in_project_dir(&landing)
+        || llamaki_storage::paths::config_dir()
+            .is_ok_and(|dir| landing.starts_with(normalize_scope_prefix(dir)))
+}
+
 /// Whether a pattern might cover every scope, the question behind refusing a
 /// plugin allow. `*`, `**`, `/*` and `/**` do by their text. A `/**` prefix
 /// counts when either reading of it is the root: the canonical one
@@ -1190,7 +1219,9 @@ pub fn generalized_scopes(tool: &ToolKey, scopes: &[String]) -> Vec<String> {
 fn generalize_scope(tool: &ToolKey, scope: &str) -> String {
     match tool {
         ToolKey::Native(name) if name.as_ref() == BASH_TOOL => generalize_bash_segment(scope),
-        ToolKey::Native(name) if FILE_WRITE_TOOLS.contains(&name.as_ref()) => {
+        // A yes to one config file stays on that file. Widened to the project
+        // dir, allowing `mcp.toml` once would quietly allow `init.lua` as well.
+        _ if is_file_write(tool) && !writes_llamaki_config(scope) => {
             format!("{}/**", write_rule_dir(scope).display())
         }
         // MCP tool calls have a scope equal to the JSON-stringified input.
@@ -1244,7 +1275,6 @@ mod tests {
     const ALLOWED: &str = "allowed";
     const DENIED: &str = "denied";
     const PROMPTS: &str = "prompts";
-    const PROJECT_DIR: &str = ".llamaki";
     const PROJECT_PERMISSIONS: &str = ".llamaki/permissions.toml";
     const SESSIONS_DATA_DIR: &str = "sessions/data";
     const BASH_LOG: &str = "call.log";
@@ -1845,6 +1875,93 @@ mod tests {
         assert_eq!(matches!(check, PermissionCheck::Allowed), allowed);
         assert_eq!(matches!(check, PermissionCheck::Denied(_)), !allowed);
     }
+
+    #[test_case(".llamaki/permissions.toml", PROMPTS ; "primary_gated_file")]
+    #[test_case(".maki/permissions.toml", PROMPTS ; "legacy_gated_file")]
+    #[test_case(".llamaki/lua/helpers.lua", PROMPTS ; "primary_required_module")]
+    #[test_case(".maki/lua/helpers.lua", PROMPTS ; "legacy_required_module")]
+    #[test_case("vendor/lib/.llamaki/init.lua", PROMPTS ; "nested_primary_project")]
+    #[test_case("vendor/lib/.maki/init.lua", PROMPTS ; "nested_legacy_project")]
+    #[test_case(".llamaki-notes/todo.md", ALLOWED ; "primary_lookalike_folder")]
+    #[test_case(".maki-notes/todo.md", ALLOWED ; "legacy_lookalike_folder")]
+    fn builtin_cwd_allow_stops_at_config(path: &str, expected: &str) {
+        let project = tempfile::tempdir().unwrap();
+        let mgr = mgr_with(PermissionsConfig::default(), project.path().to_path_buf());
+        let scope = project.path().join(path);
+        let check = mgr.check(&ToolKey::native("write"), &scope.to_string_lossy(), None);
+        assert_eq!(outcome(check), expected);
+    }
+
+    #[test_case(PROJECT_DIR ; "primary_project_dir")]
+    #[test_case(LEGACY_PROJECT_DIR ; "legacy_project_dir")]
+    #[cfg(unix)]
+    fn builtin_cwd_allow_stops_at_config_through_a_symlink(project_dir: &str) {
+        let project = tempfile::tempdir().unwrap();
+        let config_dir = project.path().join(project_dir);
+        std::fs::create_dir(&config_dir).unwrap();
+        let link = project.path().join("config");
+        std::os::unix::fs::symlink(&config_dir, &link).unwrap();
+        let mgr = mgr_with(PermissionsConfig::default(), project.path().to_path_buf());
+        let check = mgr.check(
+            &ToolKey::native("write"),
+            &link.join("init.lua").to_string_lossy(),
+            None,
+        );
+        assert_eq!(outcome(check), PROMPTS);
+    }
+
+    /// A session started in `~` has the global config dir inside its cwd.
+    #[test]
+    fn builtin_cwd_allow_stops_at_the_global_config_dir() {
+        let config = llamaki_storage::paths::config_dir().unwrap();
+        let mgr = mgr_with(
+            PermissionsConfig::default(),
+            config.parent().unwrap().to_path_buf(),
+        );
+        let write = ToolKey::native("write");
+        let scope = config.join("init.lua").to_string_lossy().into_owned();
+        let check = mgr.check(&write, &scope, None);
+        assert_eq!(outcome(check), PROMPTS);
+        let generalized = generalized_scopes(&write, std::slice::from_ref(&scope));
+        assert_eq!(generalized, std::slice::from_ref(&scope));
+    }
+
+    #[test_case(PROJECT_DIR ; "primary_project_dir")]
+    #[test_case(LEGACY_PROJECT_DIR ; "legacy_project_dir")]
+    fn explicit_rule_still_allows_config(project_dir: &str) {
+        let project = tempfile::tempdir().unwrap();
+        let gated = project.path().join(project_dir).join("permissions.toml");
+        let rule = PermissionRule {
+            tool: ToolKey::native("write"),
+            scope: Some(gated.display().to_string()),
+            effect: Effect::Allow,
+        };
+        let mgr = mgr_with(make_config(vec![rule]), project.path().to_path_buf());
+        let check = mgr.check(&ToolKey::native("write"), &gated.to_string_lossy(), None);
+        assert_eq!(outcome(check), ALLOWED);
+    }
+
+    #[test_case(PROJECT_DIR ; "primary_project_dir")]
+    #[test_case(LEGACY_PROJECT_DIR ; "legacy_project_dir")]
+    fn answer_on_config_covers_only_that_file(project_dir: &str) {
+        let project = tempfile::tempdir().unwrap();
+        let mgr = mgr_with(PermissionsConfig::default(), project.path().to_path_buf());
+        let write = ToolKey::native("write");
+        let config_dir = project.path().join(project_dir);
+        let mcp = config_dir.join("mcp.toml").to_string_lossy().into_owned();
+        let saved = mgr
+            .apply_decision(
+                &write,
+                std::slice::from_ref(&mcp),
+                &PermissionAnswer::AllowAlwaysGlobal,
+            )
+            .expect("an always answer is saved");
+        assert_eq!(saved.scopes, std::slice::from_ref(&mcp));
+        let init = config_dir.join("init.lua");
+        let check = mgr.check(&write, &init.to_string_lossy(), None);
+        assert_eq!(outcome(check), PROMPTS);
+    }
+
     #[test]
     fn boundary_inside_proceeds() {
         let tmp = std::env::temp_dir();

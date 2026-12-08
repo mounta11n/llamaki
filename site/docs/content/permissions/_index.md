@@ -65,6 +65,8 @@ File-write tools are pre-allowed inside the project working directory (cwd at se
 | `task` | `*` | Subagent spawning always allowed |
 | `read` | `<state>/sessions/data/<session>/bash/**` | The calling session's [bash logs](/docs/background-tasks/#bash-logs). Subagents share their parent's session. Other sessions' logs prompt like any path outside cwd |
 
+The cwd allow stops short of Llamaki's own configuration: every `.llamaki` and legacy `.maki` folder, plus the global config directory. Files there can run at startup or decide which tools run without asking, so writes prompt even inside cwd. An explicit allow rule still covers them. An allow answer covers only that file rather than the whole folder.
+
 The memory plugin uses a plugin rule to pre-allow the file-write tools inside its notes directory (under the state dir), so the agent can edit memory notes directly without a prompt.
 
 These tools have no builtin allow rule, so they prompt (or follow your `default`) every time unless you add rules:
