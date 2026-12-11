@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-REPO="tontinton/maki"
+REPO="mounta11n/llamaki"
 BINARY="maki"
 
 github_curl() {

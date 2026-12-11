@@ -10,6 +10,16 @@ This repo is Yazan's own fork of [tontinton/maki](https://github.com/tontinton/m
 - **Rebasing onto upstream is a merge job, not a rebase job.** Expect conflicts in `maki-ui/src/components/status_bar.rs` first (it is a rewrite), then `tool_display.rs`, `theme.rs`, `maki-config/src/lib.rs` and the generated docs. Do not resolve a conflict by taking upstream's side wholesale, that silently deletes fork behavior.
 - Upstream's `CONTRIBUTING.md` still describes upstream's rules. It is not this fork's contract. The rules in this file are.
 
+## Releases and upstream sync
+
+Read `UPSTREAM.md` before touching versioning, self-update or upstream remotes. Short version:
+
+- Own version line, started at `0.1.0`; upstream's 0.7.x means nothing here. Fork point and sync state live in `UPSTREAM.md`.
+- Self-update and the startup version check talk to **mounta11n/llamaki** releases only, and the installer comes from this repo (`custom` branch), never from maki.sh. The binary is still called `maki` until the identity rename (step 2 in `UPSTREAM.md`).
+- Upstream is tracked selectively: cherry-pick provider/security/agent fixes with `-x`, skip UI changes, record the last reviewed SHA in `UPSTREAM.md`.
+- Release = bump `workspace.package.version`, refresh `Cargo.lock`, tag `vX.Y.Z` on `custom`, push. The workflow rejects tags that mismatch the Cargo version. Plain numeric tags only, the update check cannot parse prereleases.
+
+
 ## Code guidelines
 
 - No trivial comments

@@ -8,7 +8,7 @@ use maki_storage::{StateDir, StorageError};
 
 #[cfg(not(windows))]
 const INSTALLER: Installer = Installer {
-    url: "https://maki.sh/install.sh",
+    url: "https://raw.githubusercontent.com/mounta11n/llamaki/custom/install.sh",
     lang: "bash",
     suffix: ".sh",
     program: "sh",
@@ -16,7 +16,7 @@ const INSTALLER: Installer = Installer {
 };
 #[cfg(windows)]
 const INSTALLER: Installer = Installer {
-    url: "https://maki.sh/install.ps1",
+    url: "https://raw.githubusercontent.com/mounta11n/llamaki/custom/install.ps1",
     lang: "powershell",
     // PowerShell's -File refuses scripts that don't end in .ps1.
     suffix: ".ps1",

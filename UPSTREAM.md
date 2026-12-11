@@ -1,0 +1,67 @@
+# Upstream and releases
+
+llamaki is Yazan's standalone fork of [tontinton/maki](https://github.com/tontinton/maki).
+It has its own name, its own version line and its own release channel. It is not
+a contribution branch, and nothing here is meant to become an upstream PR.
+
+## Fork point
+
+- Upstream base: maki **0.7.4**, commit `86dcaac7fbe8503999213bd15a8d4d68594c85c9`.
+- Own version line starts at **0.1.0** (`Cargo.toml`, `workspace.package.version`).
+- `origin` = `mounta11n/llamaki` (own repo, formerly `mounta11n/maki`; GitHub
+  redirects the old URL). `upstream` = `tontinton/maki`.
+- `origin/main` mirrors upstream and stays untouched. Work happens on `custom`,
+  releases are tagged from `custom`.
+
+## Upstream sync policy
+
+Selective, not a merge. Once a month, or right away when a provider breaks:
+
+```sh
+git fetch upstream
+git log --oneline <last-sync-sha>..upstream/main
+```
+
+- **Take** (cherry-pick `-x`, so the upstream SHA stays in the message): fixes in
+  `maki-providers` (API changes, auth), security fixes, agent-loop and storage
+  bug fixes.
+- **Skip**: UI/layout/theme changes. The status bar, tool rows and thinking
+  blocks are deliberately different here; taking upstream's side in a conflict
+  silently deletes fork behavior. Expect conflicts in
+  `maki-ui/src/components/status_bar.rs`, `tool_display.rs`, `theme.rs`,
+  `maki-config/src/lib.rs` and the generated docs.
+- Record the last reviewed upstream SHA here after each sync, and note skipped
+  commits that are worth a second look.
+
+Last reviewed upstream SHA: `86dcaac7fbe8503999213bd15a8d4d68594c85c9` (fork point).
+
+## Releases
+
+Self-update (`maki update`, `llamaki update` once renamed) reads the latest
+GitHub release of **mounta11n/llamaki**, never upstream. The installer comes
+from `raw.githubusercontent.com/mounta11n/llamaki/custom/`, not from maki.sh.
+
+```sh
+# 1. bump workspace.package.version in Cargo.toml
+# 2. cargo metadata --format-version 1 > /dev/null   # refreshes Cargo.lock
+# 3. commit, then:
+git tag vX.Y.Z
+git push origin custom vX.Y.Z
+```
+
+The release workflow refuses tags that do not match the Cargo version, builds
+musl/macOS/Windows/BSD assets and publishes `sha256sums.txt`. Version tags are
+plain `X.Y.Z`: the update check parses three numeric components only, so
+prerelease tags like `0.2.0-rc1` are ignored (parser fix is on the roadmap).
+
+## Rename roadmap (maki → llamaki)
+
+1. Done: own version line, own update channel, tag/version check.
+2. Identity: binary `llamaki`, config/state dirs with migration from the maki
+   paths, `.llamaki/` project dir with `.maki/` dual-read, Lua alias
+   `maki = llamaki`, `LLAMAKI_*` env vars with `MAKI_*` fallback, splash/docs.
+   Provider identifiers (`originator=maki`, xAI client id) stay until checked
+   against the providers' auth expectations. Repo rename on GitHub is part of
+   this step.
+3. Crates: `maki-*` → `llamaki-*` in one scripted commit, no behavior change.
+4. Polish: verify `sha256sums.txt` in the installers, prerelease parsing.
