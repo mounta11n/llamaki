@@ -1,5 +1,15 @@
 Maki is an AI coding agent (like Claude Code and opencode), that is built bottom up to optimize costs and number of tokens used, while not sacrificing performance too much.
 
+## This is a fork, not a contribution branch
+
+This repo is Yazan's own fork of [tontinton/maki](https://github.com/tontinton/maki), and it is an opinionated, standalone version by now. Treat it that way:
+
+- **No upstream PRs.** The `custom` branch has drifted far enough that a PR would not apply. Do not write code for upstream review, do not worry about matching upstream's PR scope rules, and do not try to keep diffs minimal for someone else's review.
+- **Breaking UI changes are fine.** Look, wording, colors and layout are deliberate choices here, not something to soften into a config option unless it actually needs one.
+- **`origin` is your own fork, `upstream` is tontinton.** `origin/main` is a plain mirror of upstream and stays untouched: never commit work there, it would only collide with the next fetch. All work goes on `custom`, and a build of it is usually far from upstream's `main`.
+- **Rebasing onto upstream is a merge job, not a rebase job.** Expect conflicts in `maki-ui/src/components/status_bar.rs` first (it is a rewrite), then `tool_display.rs`, `theme.rs`, `maki-config/src/lib.rs` and the generated docs. Do not resolve a conflict by taking upstream's side wholesale, that silently deletes fork behavior.
+- Upstream's `CONTRIBUTING.md` still describes upstream's rules. It is not this fork's contract. The rules in this file are.
+
 ## Code guidelines
 
 - No trivial comments
@@ -40,11 +50,22 @@ Cheapest first, and scope to the crate you touched while iterating:
 
 Read `justfile` for more.
 
+**Use `cargo nextest`, not `cargo test`.** The theme is one process-wide `LazyLock`, so plain `cargo test` leaks theme state between tests and fails on things nextest passes. nextest's process-per-test is the only way these tests are trustworthy.
+
+The toolchain is pinned to `1.99.0` in `rust-toolchain.toml` (fork-only file). If the machine's default toolchain is older, `cargo check` fails on `edition = "2024"` features: use `cargo +1.99.0 …` or let rustup's override pick it up by running from the repo root.
+
+Known unrelated failure on macOS: `plugin_host::bash_cd_hint_steps_aside…::plain_hint_still_applies` compares `/var/…` against `/private/var/…` (tempdir symlink). Not our bug.
+
 Dev builds skip debug info for deps and vendored C (our crates keep it); to debug into a dep set `[profile.dev.package.<name>] debug = true`.
 
 ## Nix
 
 `nix develop` (dev shell), `nix build`, `nix fmt` (nixfmt), `nix flake check` (includes git-dep-hashes drift).
+
+## Build setup (fork-only)
+
+- `.cargo/config.toml` sets `[build] incremental = false` on purpose: sccache only caches our crates without incremental artifacts. The swap costs some edit-cycle speed and the ~9 GB incremental dir. Do not turn it back on to "fix" a slow build, look at `just clean-stale` / `just clean-size` instead (`cargo sweep`, keeping `target/` under 10 GB).
+- `just clean-stale` drops artifacts unused for 14 days, `just clean-size` shrinks `target/` below 10 GB. sccache makes the rebuild cheap.
 
 ## Architecture
 
@@ -66,6 +87,58 @@ Invariant: requests are append-only. Never rebuild `system`/`tools` or edit earl
 Invariant: the serde of `Message`, `ContentBlock`, `FactsUpdate` and `PromptFacts` is public API (session files, `maki session export`, Lua). Fields are only added, with defaults. Variants are only added. Content an older build must not lose goes in a new `ContentBlock` variant, never a field. Only `ContentBlock` keeps a variant it does not know, so a new variant of any other enum in them (`Role`, `MessageKind`, `PlanChange`) needs a `LOG_FORMAT_VERSION` bump, or an older build drops the whole message.
 
 Invariant: no `Drop` in maki-lua touches the Lua VM. Anything Lua owns can be dropped inside a Luau GC sweep, where any `Lua` call aborts the process: a `UserData` field, a closure capture, or a local held across an `.await` in a Lua-callable async fn. Such a type holds no `Lua` (move the `Drop` onto a field, like `ScopeEnd`), takes no lock that is ever held across a Lua call, and leaves VM work for a safe point (like `JobReaper`). Dropping a `RegistryKey` is fine, because `collect_turn_garbage` frees its value at turn end. Run Lua callbacks with `Function::call_async` (clippy bans `Thread::into_async`), so a dropped call ends at once instead of waiting for the GC. Each such type gets a case in `dropped_by_collector_releases_its_hold` (`maki-lua/src/runtime.rs`).
+
+## Fork differences (vs upstream `main`)
+
+Everything below exists only here. When touching one of these, keep the surrounding fork behavior intact instead of reverting toward upstream.
+
+### Status bar (`maki-ui/src/components/status_bar.rs`)
+
+This file is effectively a rewrite; upstream's version is no longer recognizable.
+
+- One flowing line: `[tab]` (only with more than one chat), spinners, `[mode]`, thinking meter, model, context, cache, cost, badges, plugin segments, then **one flexible gap**, then the notice cluster and the folder cluster.
+- Movement drives the gap, not a spacer: `[tab]` and the working spinner take no leading space, `[mode]` keeps one. Inserting the spinner must not shift the whole bar sideways, so keep the space inside the span it belongs to.
+- Notices (`auto-scroll paused`, retry banner, flash) sit at the right edge, not in the left flow, so they cannot shove the cost off the bar. Error messages stay in the left flow while `[YOLO]` and the folder still render.
+- `[YOLO]` is glued to the folder on the right (`the_yolo_badge_sits_on_the_folder`, `an_error_does_not_hide_yolo`). The badge is uppercase and uses `status_yolo`, which defaults to `error` dimmed 15% toward the background (`YOLO_DIM_FACTOR`) so it stays quiet all session.
+- The folder cluster is notices, then `[YOLO]`, then `cwd`, with the single gap landing before all of it. A `[YOLO]` that drifts to the left edge or a folder on the left is a regression.
+- Mode labels are lowercase: `[build]`, `[plan]`, `[bash]`.
+- Thinking is a four-bar meter (`THINKING_BARS` = `▁▂▃▄`), not a text label: `Off` = none lit, `Adaptive` = 2, `Minimal`/`Low` = 1, `Medium` = 2, `High` = 3, `XHigh`/`Max`/`Budget` = 4. Empty bars use `status_dim`, so a meter reads as empty rather than missing. Upstream's `ThinkingConfig::status_label()` is still there and still used elsewhere, it just is not what the bar shows.
+- Context is `used/window` in compact form (`223k/1m`, truncating, never rounding up). Cache is `↻ 87.3%` = `cache_read / total_input` (`UsageStats::cache_hit`, computed in `app/view.rs`).
+- Cost: chat cost, then `Σ$total` only when there is more than one chat (subagent tab or a call moved with Ctrl+B).
+- cwd is the **folder name only** plus `:branch`, not the collapsed full path (`cwd_branch_label`). `collapse_home` is still the fallback when there is no file name.
+- Width budget: notices count into the reserved width, and model and cwd split what is left (half each when both show). A long model name or path truncates from the tail (`..` prefix) and never pushes the notices or the folder off-screen.
+
+### Config switches (`maki-config/src/lib.rs`)
+
+- `ui.tool` (`ToolRow`: `command`, `usage`, `timestamp`, `annotation`) and `ui.status` (`StatusLine`: `mode`, `model`, `thinking`, `context`, `cache`, `cost`, `cwd`) are `#[config(skip)]` tables generated by the `bool_toggles!` macro. All default to `true`.
+- One list per struct drives the file struct (`Option<bool>` fields), the resolved struct, `DEFAULT` and `FIELD_DEFAULTS`. To add a switch: add it to the macro invocation and give it a description in `write_tool_row_section` / `write_status_section` in `maki-docgen/src/gen_config.rs`. The docgen iterates `FIELD_DEFAULTS`, so a field with no description renders an empty cell, and a missing entry in `FIELD_DEFAULTS` means the docs silently skip a working key.
+- `[YOLO]` deliberately has no switch: an approval-free session must never look like a prompting one.
+- These are UI-only. `maki-lua`'s `ToolContext.config` is an `AgentConfig`, so `ui.tool`/`ui.status` are not visible to plugins via `maki.config()`. If a plugin needs them, that is new plumbing, not a free read.
+
+### Tool rows (`maki-ui/src/components/tool_display.rs`)
+
+- `RenderCtx` carries `tool_row: ToolRow`. `command=false` drops the echoed command/code *and* the `──────` rule below it (`without_head`), so a row keeps its title and output only.
+- Dropping the head means a live-buffer snapshot no longer starts at buffer line 0, so `ToolLines::snapshot_head` records how many lines went away and click rows map back to the right buffer line. Anything that adds a click row off `snapshot_base` must add `snapshot_head`.
+- A write cap of `0` is the shared "no body until a click" convention, and it is the only cap that hides an edit diff: a partial diff would lie. A hidden diff still sets `truncation.output`, so the row stays clickable to unfold the whole change (`loaded_edit_diff_follows_the_zero_budget`, `edit_restore_hides_the_diff_at_a_zero_write_cap`).
+- `usage` and `timestamp` gate `append_right_info`; `annotation` gates the count behind a title.
+
+### Thinking blocks (`maki-ui/src/components/thinking.rs`)
+
+- The collapsed header says `▸ (12 lines)` and nothing more. Fork policy: no "click to expand" hint in thinking blocks. `collapsed_view` lost its `expandable` argument and `CLICKABLE` is gone. `EXPAND_HINT` still exists in `markdown.rs` and is still asserted *absent* in thinking tests (`messages/tests.rs`, `btw_modal.rs`), so do not reintroduce it there. Tool output truncation (`markdown.rs:137`) still appends it, and those tests assert it *present*: leave that path alone.
+- Singular/plural is correct: `(1 line)` vs `(2 lines)`. Tests and the btw modal assert on the string, so a change there means updating `HIDDEN_COUNT` in `btw_modal.rs` too.
+- The btw modal passes `CLICK_EXPANDED = false`: clicks never reach it, so all its thinking draws collapsed.
+
+### Theme (`maki-ui/src/theme.rs`)
+
+- Bundled fork theme `calm` (`themes/calm.toml`): muted purple flow, single-tone tool calls. `~/.config/maki/themes/calm.toml` may differ slightly (a user override wins for a bundled name).
+- Fork-only style keys, all optional with fallbacks to what they replaced: `assistant_bg` (full-width background behind assistant segments, including live streaming via `Segment::assistant`), `status_model`, `status_thinking`, `status_context`, `status_cache`, `status_cost`, `status_cwd`, `status_badge`, `status_yolo`, plus `status_mode` and `status_spinner` which stay `Option<Style>` because unset must keep the mode's palette color and the shared `spinner` style.
+- **Deadlock gotcha:** `Theme::from_toml` must not call `theme::current()` or `dim_style` (which reads it) while the `THEME` `LazyLock` is initializing. Use `dim_toward(style, color("background"), factor)` inside the loader. `dim_style` is now a thin wrapper over `dim_toward`.
+- `ui.theme` is read once at startup, before warmup. `/reload` does not switch themes; use `/theme` or restart.
+- A partial theme file loses **every** unset color (there is no `inherits` despite the reserved key). Copy a full theme and edit it.
+
+### Docs
+
+`maki-docgen/src/gen_config.rs` writes the fork's config text: the theme-key paragraph, `### ui.tool` and `### ui.status` tables (rendered from `FIELD_DEFAULTS`), and the `calm` theme in the theme list. `site/docs/content/configuration/_index.md` and `permissions/_index.md` are generated/updated to match. `just gen-docs-check` fails if you skip regeneration after a config change.
 
 ## Docs
 
