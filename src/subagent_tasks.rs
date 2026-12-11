@@ -20,7 +20,7 @@ use serde::Serialize;
 
 /// Claude Code's `task_type` for a subagent.
 const SUBAGENT_TASK_TYPE: &str = "local_agent";
-/// Claude Code points `output_file` at the task's output. Maki keeps a
+/// Claude Code points `output_file` at the task's output. Llamaki keeps a
 /// subagent's transcript in the session, so there is no file to name.
 const NO_OUTPUT_FILE: &str = "";
 

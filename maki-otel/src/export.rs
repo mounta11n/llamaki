@@ -591,7 +591,7 @@ mod tests {
     const ENDPOINT: &str = "http://collector:4318";
     const TIMEOUT_MS: u64 = 5_000;
     /// Read by maki and by the OpenTelemetry SDK.
-    const ENV_PREFIXES: [&str; 2] = ["OTEL_", "MAKI_"];
+    const ENV_PREFIXES: [&str; 3] = ["OTEL_", "LLAMAKI_", "MAKI_"];
 
     fn lua(protocol: &str) -> TelemetryConfig {
         TelemetryConfig {

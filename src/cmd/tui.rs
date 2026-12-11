@@ -297,7 +297,7 @@ pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> 
     } else {
         Interaction::Tty
     };
-    // `--trust` answers the question up front, so it holds wherever Maki runs.
+    // `--trust` answers the question up front, so it holds wherever Llamaki runs.
     // Without it the store is the only source of an answer this early.
     let mode = if cli.trust {
         TrustMode::Session
@@ -322,7 +322,7 @@ pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> 
     let can_ask = !headless && io::stdin().is_terminal() && io::stderr().is_terminal();
     // Declared before the early returns so a policy grant can name its pattern
     // in the UI's first frame. A headless run returns before the UI exists and
-    // drops it; its grant is already visible through `maki trust list`.
+    // drops it; its grant is already visible through `llamaki trust list`.
     let mut notice = None;
     let answer = match policy_grant(&trust.state, &stack.config.trust) {
         Some(pattern) => {
@@ -566,7 +566,7 @@ pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> 
                 let started = Instant::now();
                 let last_good = (stack.config.clone(), stack.model.clone());
                 let was_trusted = trust.project_config.is_trusted();
-                // Re-read the store: a `/trust` grant, or a `maki trust add`
+                // Re-read the store: a `/trust` grant, or a `llamaki trust add`
                 // run in another terminal, only takes effect from here.
                 trust = project::resolve(&storage, &cwd, mode);
                 let (new_stack, new_warnings, pack_report) = rebuild(
@@ -720,7 +720,7 @@ mod tests {
         )
         .expect("write init.lua");
 
-        let cli = Cli::parse_from(["maki", "--no-plugins"]);
+        let cli = Cli::parse_from(["llamaki", "--no-plugins"]);
         assert!(cli.no_plugins);
 
         let mut plugin_host = PluginHost::new(Arc::new(ToolRegistry::new()))
@@ -761,7 +761,7 @@ mod tests {
         )
         .expect("write init.lua");
 
-        let cli = Cli::parse_from(["maki"]);
+        let cli = Cli::parse_from(["llamaki"]);
         assert!(!cli.no_plugins);
 
         let mut plugin_host =
@@ -802,7 +802,7 @@ mod tests {
                 &storage,
             )
             .expect("write session to disk");
-        let resolved = resume::resolve(&Cli::parse_from(["maki", "-c"]), &cwd, &storage)
+        let resolved = resume::resolve(&Cli::parse_from(["llamaki", "-c"]), &cwd, &storage)
             .expect("continue resolves");
 
         let session = open_tab(resolved, STARTUP_SPEC, explicit_model, &cwd).session;

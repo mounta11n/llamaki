@@ -7,11 +7,13 @@ pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const RELEASES_URL: &str = "https://api.github.com/repos/mounta11n/llamaki/releases/latest";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
-const USER_AGENT: &str = "maki";
+const USER_AGENT: &str = "llamaki";
 
-/// Set `MAKI_DISABLE_UPDATE` at build time to anything but empty or `0` to turn off
-/// self-update, rollback and the startup version check, e.g. in distro packages.
-pub const UPDATE_DISABLED: bool = is_disable_flag(option_env!("MAKI_DISABLE_UPDATE"));
+/// Set `LLAMAKI_DISABLE_UPDATE` (or the older `MAKI_DISABLE_UPDATE`) at build time
+/// to anything but empty or `0` to turn off self-update, rollback and the startup
+/// version check, e.g. in distro packages.
+pub const UPDATE_DISABLED: bool = is_disable_flag(option_env!("LLAMAKI_DISABLE_UPDATE"))
+    || is_disable_flag(option_env!("MAKI_DISABLE_UPDATE"));
 
 #[derive(Debug, thiserror::Error)]
 pub enum VersionError {

@@ -281,7 +281,7 @@ fn entry_names(dir: &Path) -> Vec<String> {
 }
 
 /// The prompt goes to stdout and everything addressed to the user to stderr,
-/// so `maki "$(maki migrate providers)"` and a pipe into a clipboard tool
+/// so `llamaki "$(llamaki migrate providers)"` and a pipe into a clipboard tool
 /// carry the prompt and nothing else.
 pub fn providers() -> Result<()> {
     let Some(dir) = provider_scripts::providers_dir() else {
@@ -312,7 +312,7 @@ fn nothing_to_port(dir: &Path) -> String {
         );
     }
     format!(
-        "Every provider script in {0} has a Lua plugin now. Maki ignores the scripts, so you can delete {0} once your plugins no longer read credentials from there.",
+        "Every provider script in {0} has a Lua plugin now. Llamaki ignores the scripts, so you can delete {0} once your plugins no longer read credentials from there.",
         tilde(dir)
     )
 }
@@ -320,7 +320,7 @@ fn nothing_to_port(dir: &Path) -> String {
 fn providers_banner(scripts: &[Script], old_maki: Option<&Path>) -> String {
     let width = scripts.iter().map(|s| s.slug.len()).max().unwrap_or(0);
     let mut out =
-        String::from("Maki no longer runs provider scripts. These need a Lua plugin:\n\n");
+        String::from("Llamaki no longer runs provider scripts. These need a Lua plugin:\n\n");
     for script in scripts {
         let _ = writeln!(out, "  {:<width$}  {}", script.slug, tilde(&script.path));
     }
@@ -330,7 +330,7 @@ fn providers_banner(scripts: &[Script], old_maki: Option<&Path>) -> String {
             Some(path) => {
                 let _ = write!(
                     out,
-                    "\nRun it with your previous maki, which `maki update` kept and which still runs the scripts:\n\n  {} \"$({MIGRATE_COMMAND})\"\n",
+                    "\nRun it with your previous llamaki, which `llamaki update` kept and which still runs the scripts:\n\n  {} \"$({MIGRATE_COMMAND})\"\n",
                     tilde(path)
                 );
                 "Or run"
@@ -339,7 +339,7 @@ fn providers_banner(scripts: &[Script], old_maki: Option<&Path>) -> String {
         };
         let _ = write!(
             out,
-            "\n{run} it in maki, with any model you have set up:\n\n  maki \"$({MIGRATE_COMMAND})\"\n"
+            "\n{run} it in llamaki, with any model you have set up:\n\n  llamaki \"$({MIGRATE_COMMAND})\"\n"
         );
     }
     let copy = if cfg!(windows) { "Copy" } else { "Or copy" };

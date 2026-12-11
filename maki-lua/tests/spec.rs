@@ -23,3 +23,18 @@ fn plugin_spec(name: &str, spec: &str) {
     host.load_source(&format!("{name}_spec"), spec)
         .unwrap_or_else(|e| panic!("{name} spec failed:\n{e}"));
 }
+
+/// During the rename the global answers to both names, as the same table, so
+/// old plugins and user configs keep working next to new `llamaki` code.
+#[test]
+fn the_global_answers_to_both_names() {
+    let reg = Arc::new(ToolRegistry::new());
+    let host = PluginHost::new(reg).unwrap();
+    host.load_source(
+        "alias_spec",
+        "assert(llamaki == maki, 'the alias must be the same table')\n\
+         assert(type(llamaki.api) == 'table')\n\
+         assert(llamaki.version == maki.version)",
+    )
+    .unwrap();
+}

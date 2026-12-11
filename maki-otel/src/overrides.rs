@@ -50,7 +50,7 @@ macro_rules! overrides {
 /// a gRPC protocol from `init.lua` never reaches an HTTP collector the
 /// environment names.
 const OVERRIDES: &[Override] = overrides! {
-    enabled: [ENV_ENABLE],
+    enabled: [ENV_ENABLE[0], ENV_ENABLE[1]],
     metrics_exporter: [ENV_METRICS_EXPORTER],
     logs_exporter: [ENV_LOGS_EXPORTER],
     protocol: [OTEL_EXPORTER_OTLP_PROTOCOL, OTEL_EXPORTER_OTLP_ENDPOINT],
@@ -87,7 +87,7 @@ const OVERRIDES: &[Override] = overrides! {
     metrics_include_version: [ENV_METRICS_INCLUDE_VERSION],
     log_user_prompts: [ENV_LOG_USER_PROMPTS],
     log_tool_details: [ENV_LOG_TOOL_DETAILS],
-    content_max_length: [ENV_CONTENT_MAX_LENGTH],
+    content_max_length: [ENV_CONTENT_MAX_LENGTH[0], ENV_CONTENT_MAX_LENGTH[1]],
 };
 
 /// The key a variable overrode, for the log.

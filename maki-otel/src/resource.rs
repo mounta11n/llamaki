@@ -11,9 +11,9 @@ use opentelemetry_sdk::resource::{ResourceDetector, SdkProvidedResourceDetector}
 
 use crate::export::Set;
 
-pub const SCOPE_NAME: &str = "maki";
+pub const SCOPE_NAME: &str = "llamaki";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const DEFAULT_SERVICE_NAME: &str = "maki";
+pub const DEFAULT_SERVICE_NAME: &str = "llamaki";
 
 const KEY_SERVICE_NAME: &str = "service.name";
 const KEY_SERVICE_VERSION: &str = "service.version";

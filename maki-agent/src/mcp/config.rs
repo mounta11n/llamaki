@@ -454,7 +454,16 @@ fn load_config_inner(
     if let Some(global_path) = global_path {
         merge_config(&mut merged, &mut errors, global_path);
     }
-    if let Some(project_path) = project_config.gated_path(GatedFile::Mcp) {
+    // `.llamaki/mcp.toml` wins over `.maki/mcp.toml`, which is still read so a
+    // migration that leaves servers behind starts none of them silently.
+    if project_config.is_trusted() {
+        merge_config(
+            &mut merged,
+            &mut errors,
+            &project_config.legacy_project_file(GatedFile::Mcp),
+        );
+    }
+    if let Some(project_path) = project_config.gated_path_with_legacy(GatedFile::Mcp) {
         merge_config(&mut merged, &mut errors, &project_path);
     }
     (merged, errors)

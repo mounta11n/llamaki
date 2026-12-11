@@ -6,7 +6,7 @@ mod router;
 pub mod server;
 pub mod translate;
 
-pub use router::RELAYED_ENV;
+pub use router::RELAYED_ENVS;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -50,14 +50,14 @@ pub struct ProjectStack {
 
 pub struct AcpParams {
     pub stack: ProjectStack,
-    /// The canonical folder `maki acp` was launched in. One process serves one
+    /// The canonical folder `llamaki acp` was launched in. One process serves one
     /// folder.
     pub launch_dir: PathBuf,
-    /// The env a child `maki acp` for another folder starts with: the process
+    /// The env a child `llamaki acp` for another folder starts with: the process
     /// env from before any `.env` was loaded, so this folder's `.env` never
     /// leaks into another project.
     pub child_env: Vec<(OsString, OsString)>,
-    /// `false` in a child started by the relay ([`RELAYED_ENV`]): it runs every
+    /// `false` in a child started by the relay ([`RELAYED_ENVS`]): it runs every
     /// session itself, whatever its folder, so relaying never recurses.
     pub relay: bool,
     /// How a session cwd with no stored trust decision is treated. `--trust`

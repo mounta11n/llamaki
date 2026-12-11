@@ -41,8 +41,8 @@ impl fmt::Display for RunPath {
             Self::Tui => "the TUI",
             Self::Print => "--print",
             Self::Sdk => "SDK mode (--print --input-format stream-json)",
-            Self::Acp => "maki acp",
-            Self::SystemPromptPreview => "maki prompt system (without --tools)",
+            Self::Acp => "llamaki acp",
+            Self::SystemPromptPreview => "llamaki prompt system (without --tools)",
             Self::Other => "this subcommand",
         })
     }
@@ -78,7 +78,7 @@ pub enum InputFormat {
 }
 
 #[derive(Parser)]
-#[command(name = "maki", version, about = "AI coding agent for the terminal")]
+#[command(name = "llamaki", version, about = "AI coding agent for the terminal")]
 // Only one way to name the session to load, or the resolver would quietly pick
 // one. `--fork-session` requires it, since forking nothing used to start a
 // blank session.
@@ -508,7 +508,7 @@ pub enum SessionAction {
     },
     /// Delete a session
     Delete {
-        /// Session ID (see `maki session list`)
+        /// Session ID (see `llamaki session list`)
         #[arg(value_name = "SESSION_ID")]
         session_id: String,
         /// Skip the confirmation prompt
@@ -517,7 +517,7 @@ pub enum SessionAction {
     },
     /// Write a session as a portable JSON transcript to stdout
     Export {
-        /// Session ID (see `maki session list`)
+        /// Session ID (see `llamaki session list`)
         #[arg(value_name = "SESSION_ID")]
         session_id: String,
     },

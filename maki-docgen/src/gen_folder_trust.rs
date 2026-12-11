@@ -13,7 +13,7 @@ group = "Reference"
 
 # Folder Trust
 
-A project `.maki` directory can run code on your machine before you type
+A project `.llamaki` directory can run code on your machine before you type
 anything. Maki loads none of it until you trust the folder."#;
 
 const BODY: &str = r#"The first interactive start in an untrusted project draws a card before the
@@ -41,17 +41,21 @@ Trust gates code. Text that a project puts into the prompt loads at any trust
 level:
 
 - `AGENTS.md` and the other instruction files
-- Commands under `.maki/commands` and `.claude/commands`
-- Skills under `.maki/skills`, `.claude/skills`, `.opencode/skills` and
+- Commands under `.llamaki/commands` and `.claude/commands`
+- Skills under `.llamaki/skills`, `.claude/skills`, `.opencode/skills` and
   `.agents/skills`
 
 A repository can still steer the agent through what the model reads, so trust
 is not a sandbox. What limits the agent on each tool call is
 [permissions](/docs/permissions/), at every trust level.
 
-The `deny` scopes in `.maki/permissions.toml` apply without trust. Its `allow`
-scopes and any `default` it sets are dropped, so a repository can only narrow
-what the agent may do inside it.
+The `deny` scopes in `.llamaki/permissions.toml` apply without trust. Its
+`allow` scopes and any `default` it sets are dropped, so a repository can only
+narrow what the agent may do inside it.
+
+The older `.maki/` directory is still read: `.llamaki/` wins where both hold
+the same file, and `.maki/permissions.toml` keeps applying — deny rules
+included — even after a repository adds a `.llamaki/`.
 
 ## In an Untrusted Folder
 
@@ -98,7 +102,7 @@ maki.setup({
 ```"#;
 
 const REST: &str = r#"Maki reads `trust` from the global `~/.config/maki/init.lua` only. A project
-`.maki/init.lua` that sets it has the table stripped and gets a warning, since a
+`.llamaki/init.lua` that sets it has the table stripped and gets a warning, since a
 project shipping one would be granting itself trust.
 
 Patterns are matched against the project root. `*` stays inside one path

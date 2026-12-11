@@ -4,7 +4,7 @@
 use maki_config::TelemetryConfig;
 use thiserror::Error;
 
-pub const ENV_ENABLE: &str = "MAKI_ENABLE_TELEMETRY";
+pub const ENV_ENABLE: [&str; 2] = ["LLAMAKI_ENABLE_TELEMETRY", "MAKI_ENABLE_TELEMETRY"];
 pub const ENV_SDK_DISABLED: &str = "OTEL_SDK_DISABLED";
 pub const ENV_METRICS_EXPORTER: &str = "OTEL_METRICS_EXPORTER";
 pub const ENV_LOGS_EXPORTER: &str = "OTEL_LOGS_EXPORTER";
@@ -12,7 +12,10 @@ pub const ENV_METRICS_INCLUDE_SESSION_ID: &str = "OTEL_METRICS_INCLUDE_SESSION_I
 pub const ENV_METRICS_INCLUDE_VERSION: &str = "OTEL_METRICS_INCLUDE_VERSION";
 pub const ENV_LOG_USER_PROMPTS: &str = "OTEL_LOG_USER_PROMPTS";
 pub const ENV_LOG_TOOL_DETAILS: &str = "OTEL_LOG_TOOL_DETAILS";
-pub const ENV_CONTENT_MAX_LENGTH: &str = "MAKI_OTEL_CONTENT_MAX_LENGTH";
+pub const ENV_CONTENT_MAX_LENGTH: [&str; 2] = [
+    "LLAMAKI_OTEL_CONTENT_MAX_LENGTH",
+    "MAKI_OTEL_CONTENT_MAX_LENGTH",
+];
 
 pub const DEFAULT_CONTENT_MAX_LENGTH: usize = 10_240;
 /// The one attribute that is on by default: a session is the unit teams slice
@@ -67,11 +70,13 @@ pub fn resolve(
     lua: &TelemetryConfig,
     env: impl Fn(&str) -> Option<String>,
 ) -> Result<Option<Settings>, InvalidSetting> {
-    let env = |key: &'static str| {
-        env(key)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-            .map(|value| (key, value))
+    // One variable per setting has a new prefix and an old name; the new one
+    // wins when both are set, and a blank value counts as unset.
+    let env = |keys: &[&'static str]| {
+        keys.iter().find_map(|key| {
+            let value = env(key)?.trim().to_string();
+            (!value.is_empty()).then_some((*key, value))
+        })
     };
     let flag = |key, lua: Option<bool>, default| {
         env(key)
@@ -82,15 +87,15 @@ pub fn resolve(
 
     // The OTel kill switch outranks our own opt in, so an org can turn every
     // SDK off in one place without touching a checked-in `init.lua`.
-    if flag(ENV_SDK_DISABLED, None, false)? || !flag(ENV_ENABLE, lua.enabled, false)? {
+    if flag(&[ENV_SDK_DISABLED], None, false)? || !flag(&ENV_ENABLE, lua.enabled, false)? {
         return Ok(None);
     }
-    let exporters = |key, lua_key, lua_value: &Option<String>| {
+    let exporters = |key: &[&'static str], lua_key, lua_value: &Option<String>| {
         env(key)
             .or_else(|| lua_value.clone().map(|value| (lua_key, value)))
             .map_or(Ok(Vec::new()), |(key, value)| parse_exporters(key, &value))
     };
-    let content_max_length = match env(ENV_CONTENT_MAX_LENGTH) {
+    let content_max_length = match env(&ENV_CONTENT_MAX_LENGTH) {
         Some((key, value)) => value
             .parse()
             .map_err(|_| InvalidSetting::new(key, &value, EXPECTED_COUNT))?,
@@ -99,23 +104,23 @@ pub fn resolve(
 
     Ok(Some(Settings {
         metrics_exporters: exporters(
-            ENV_METRICS_EXPORTER,
+            &[ENV_METRICS_EXPORTER],
             LUA_METRICS_EXPORTER,
             &lua.metrics_exporter,
         )?,
-        logs_exporters: exporters(ENV_LOGS_EXPORTER, LUA_LOGS_EXPORTER, &lua.logs_exporter)?,
+        logs_exporters: exporters(&[ENV_LOGS_EXPORTER], LUA_LOGS_EXPORTER, &lua.logs_exporter)?,
         metrics_include_session_id: flag(
-            ENV_METRICS_INCLUDE_SESSION_ID,
+            &[ENV_METRICS_INCLUDE_SESSION_ID],
             lua.metrics_include_session_id,
             DEFAULT_METRICS_INCLUDE_SESSION_ID,
         )?,
         metrics_include_version: flag(
-            ENV_METRICS_INCLUDE_VERSION,
+            &[ENV_METRICS_INCLUDE_VERSION],
             lua.metrics_include_version,
             false,
         )?,
-        log_user_prompts: flag(ENV_LOG_USER_PROMPTS, lua.log_user_prompts, false)?,
-        log_tool_details: flag(ENV_LOG_TOOL_DETAILS, lua.log_tool_details, false)?,
+        log_user_prompts: flag(&[ENV_LOG_USER_PROMPTS], lua.log_user_prompts, false)?,
+        log_tool_details: flag(&[ENV_LOG_TOOL_DETAILS], lua.log_tool_details, false)?,
         content_max_length,
     }))
 }
@@ -152,6 +157,9 @@ mod tests {
 
     use super::*;
 
+    const NEW_ENABLE: &str = ENV_ENABLE[0];
+    const OLD_ENABLE: &str = ENV_ENABLE[1];
+
     fn env_from(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + use<> {
         let owned: Vec<(String, String)> = pairs
             .iter()
@@ -177,16 +185,34 @@ mod tests {
     }
 
     #[test]
+    fn the_old_enable_name_still_turns_telemetry_on() {
+        let settings = resolve(&enabled_lua(), env_from(&[(OLD_ENABLE, "1")])).unwrap();
+        assert!(settings.is_some());
+    }
+
+    #[test]
+    fn the_new_name_wins_over_the_old_one() {
+        let env = env_from(&[(NEW_ENABLE, "0"), (OLD_ENABLE, "1")]);
+        assert_eq!(resolve(&enabled_lua(), env).unwrap(), None);
+    }
+
+    #[test]
+    fn an_empty_new_name_falls_through_to_the_old_one() {
+        let env = env_from(&[(NEW_ENABLE, " "), (OLD_ENABLE, "1")]);
+        assert!(resolve(&TelemetryConfig::default(), env).unwrap().is_some());
+    }
+
+    #[test]
     fn env_disable_overrides_lua_enable() {
         assert_eq!(
-            resolve(&enabled_lua(), env_from(&[(ENV_ENABLE, "0")])).unwrap(),
+            resolve(&enabled_lua(), env_from(&[(NEW_ENABLE, "0")])).unwrap(),
             None
         );
     }
 
     #[test]
     fn sdk_disabled_wins_over_every_opt_in() {
-        let env = env_from(&[(ENV_SDK_DISABLED, "true"), (ENV_ENABLE, "1")]);
+        let env = env_from(&[(ENV_SDK_DISABLED, "true"), (NEW_ENABLE, "1")]);
         assert_eq!(resolve(&enabled_lua(), env).unwrap(), None);
     }
 
@@ -207,7 +233,7 @@ mod tests {
     #[test_case(" otlp , console ", &[Exporter::Otlp, Exporter::Console]; "whitespace_tolerant")]
     #[test_case("otlp,console,otlp", &[Exporter::Otlp, Exporter::Console]; "repeats_ignored")]
     fn parses_exporter_lists(raw: &str, expected: &[Exporter]) {
-        let settings = resolve_env(&[(ENV_ENABLE, "1"), (ENV_LOGS_EXPORTER, raw)])
+        let settings = resolve_env(&[(NEW_ENABLE, "1"), (ENV_LOGS_EXPORTER, raw)])
             .unwrap()
             .unwrap();
         assert_eq!(settings.logs_exporters, expected);
@@ -233,7 +259,7 @@ mod tests {
     #[test_case("TRUE", true; "uppercase")]
     #[test_case("off", false; "off")]
     fn parses_booleans(raw: &str, expected: bool) {
-        let settings = resolve_env(&[(ENV_ENABLE, "1"), (ENV_LOG_USER_PROMPTS, raw)])
+        let settings = resolve_env(&[(NEW_ENABLE, "1"), (ENV_LOG_USER_PROMPTS, raw)])
             .unwrap()
             .unwrap();
         assert_eq!(settings.log_user_prompts, expected);
@@ -241,7 +267,7 @@ mod tests {
 
     #[test]
     fn rejects_non_boolean_flags() {
-        let err = resolve_env(&[(ENV_ENABLE, "1"), (ENV_LOG_TOOL_DETAILS, "maybe")]).unwrap_err();
+        let err = resolve_env(&[(NEW_ENABLE, "1"), (ENV_LOG_TOOL_DETAILS, "maybe")]).unwrap_err();
         assert_eq!(
             err,
             InvalidSetting::new(ENV_LOG_TOOL_DETAILS, "maybe", EXPECTED_BOOL)
@@ -250,7 +276,7 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let settings = resolve_env(&[(ENV_ENABLE, "1")]).unwrap().unwrap();
+        let settings = resolve_env(&[(NEW_ENABLE, "1")]).unwrap().unwrap();
         assert!(settings.metrics_exporters.is_empty());
         assert!(settings.logs_exporters.is_empty());
         assert_eq!(settings.content_max_length, DEFAULT_CONTENT_MAX_LENGTH);

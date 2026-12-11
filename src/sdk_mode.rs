@@ -1,4 +1,4 @@
-//! SDK streaming mode: `maki --print --input-format stream-json`.
+//! SDK streaming mode: `llamaki --print --input-format stream-json`.
 //!
 //! Wire protocol matches Claude Code's SDK interface so tools like Conductor, Windsurf, and custom
 //! orchestrators work without adaptation.

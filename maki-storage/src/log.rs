@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 
 use crate::paths;
 
-const LOG_FILE_NAME: &str = "maki.log";
-const LOCK_FILE_NAME: &str = "maki.log.lock";
-const ROTATED_PREFIX: &str = "maki.";
+const LOG_FILE_NAME: &str = "llamaki.log";
+const LOCK_FILE_NAME: &str = "llamaki.log.lock";
+const ROTATED_PREFIX: &str = "llamaki.";
 const ROTATED_SUFFIX: &str = ".log";
 const MIN_MAX_FILES: u32 = 1;
 const STDERR_LOG_FILE_NAME: &str = "stderr.log";
@@ -17,12 +17,12 @@ fn file_path(dir: &Path, index: u32) -> PathBuf {
     if index == 0 {
         dir.join(LOG_FILE_NAME)
     } else {
-        dir.join(format!("maki.{index}.log"))
+        dir.join(format!("llamaki.{index}.log"))
     }
 }
 
 /// The one place that decides whether a file name belongs to us, so migration,
-/// pruning and rotation cannot drift apart on what `maki.2.log` means.
+/// pruning and rotation cannot drift apart on what `llamaki.2.log` means.
 fn rotated_index(name: &str) -> Option<u32> {
     if name == LOG_FILE_NAME {
         return Some(0);
@@ -67,7 +67,7 @@ fn is_unlinked(_meta: &Metadata) -> bool {
     false
 }
 
-/// Logs used to live in the state dir. Move any leftover `maki.*.log` files
+/// Logs used to live in the state dir. Move any leftover `llamaki.*.log` files
 /// to the logs dir once. Never overwrites: on any conflict or rename failure
 /// the source file stays where it is.
 fn migrate_stale_logs(old_dir: &Path, new_dir: &Path) {
@@ -101,7 +101,7 @@ fn migrate_stale_logs(old_dir: &Path, new_dir: &Path) {
 /// everything above the new ceiling on disk forever.
 ///
 /// A file that will not go away is reported and skipped instead of failing the
-/// rotation. `shift_up` is what frees `maki.log`, so a leftover file costs disk
+/// rotation. `shift_up` is what frees `llamaki.log`, so a leftover file costs disk
 /// space while a refused rotation costs the log.
 fn prune_from(dir: &Path, first: u32) {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -125,10 +125,10 @@ fn prune_from(dir: &Path, first: u32) {
 }
 
 /// Walk the chain downwards, so every file lands in the slot the one above it
-/// just left and `maki.log` moves last.
+/// just left and `llamaki.log` moves last.
 ///
 /// A refused rename comes back as an error, because the caller has to learn
-/// that `maki.log` is still the full file it was. Reporting it and carrying on
+/// that `llamaki.log` is still the full file it was. Reporting it and carrying on
 /// is what turned a log dir that will not accept renames into a directory scan
 /// and a line of stderr per log event.
 fn shift_up(dir: &Path, last: u32) -> io::Result<()> {
@@ -146,7 +146,7 @@ fn shift_up(dir: &Path, last: u32) -> io::Result<()> {
 /// with its lock held, and a log line would take that same lock again on the
 /// same thread and hang the process.
 fn report(args: std::fmt::Arguments<'_>) {
-    eprintln!("maki: log rotation: {args}");
+    eprintln!("llamaki: log rotation: {args}");
 }
 
 pub struct RotatingFileWriter {
@@ -201,7 +201,7 @@ impl RotatingFileWriter {
         meta.len() >= self.retry_above && (is_unlinked(meta) || meta.len() >= self.max_bytes)
     }
 
-    /// Under the rotation lock, whether `maki.log` still names our handle. A
+    /// Under the rotation lock, whether `llamaki.log` still names our handle. A
     /// peer that rotated first already did the work and all we owe is a reopen.
     #[cfg(unix)]
     fn holds_primary(&self, primary: &Path) -> io::Result<bool> {
@@ -406,7 +406,7 @@ mod tests {
         fs::create_dir_all(&new).unwrap();
         for name in [
             LOG_FILE_NAME,
-            "maki.1.log",
+            "llamaki.1.log",
             LOCK_FILE_NAME,
             "cwd_latest.json",
         ] {
@@ -416,7 +416,7 @@ mod tests {
         migrate_stale_logs(&old, &new);
 
         assert!(new.join(LOG_FILE_NAME).exists());
-        assert!(new.join("maki.1.log").exists());
+        assert!(new.join("llamaki.1.log").exists());
         assert!(!old.join(LOG_FILE_NAME).exists());
         assert!(!old.join(LOCK_FILE_NAME).exists());
         assert!(old.join("cwd_latest.json").exists());
@@ -557,7 +557,10 @@ mod tests {
         w.flush().unwrap();
 
         for i in TEST_MAX_FILES..=stranded {
-            assert!(!file_path(tmp.path(), i).exists(), "maki.{i}.log survived");
+            assert!(
+                !file_path(tmp.path(), i).exists(),
+                "llamaki.{i}.log survived"
+            );
         }
     }
 
@@ -607,7 +610,7 @@ mod tests {
     ///
     /// The write after the slot is freed is the interesting one: a writer that
     /// kept retrying per line would have rotated there and left the tail alone
-    /// in a fresh `maki.log`.
+    /// in a fresh `llamaki.log`.
     #[test]
     fn failed_rotation_keeps_the_lines_and_stops_asking() {
         let tmp = tempfile::tempdir().unwrap();
@@ -633,9 +636,9 @@ mod tests {
     }
 
     #[test_case(LOG_FILE_NAME, Some(0) ; "primary_is_index_zero")]
-    #[test_case("maki.7.log", Some(7) ; "rotated_index_parses")]
+    #[test_case("llamaki.7.log", Some(7) ; "rotated_index_parses")]
     #[test_case(LOCK_FILE_NAME, None ; "lock_file_is_not_a_log")]
-    #[test_case("maki.old.log", None ; "non_numeric_index_is_not_ours")]
+    #[test_case("llamaki.old.log", None ; "non_numeric_index_is_not_ours")]
     #[test_case("other.1.log", None ; "foreign_prefix_is_not_ours")]
     fn rotated_index_reads_our_names_only(name: &str, expected: Option<u32>) {
         assert_eq!(rotated_index(name), expected);

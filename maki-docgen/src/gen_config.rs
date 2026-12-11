@@ -197,8 +197,8 @@ fn write_theme_section(out: &mut String) {
          them. Maki checks the environment, terminfo, and the terminal itself, \
          and when truecolor is missing it quietly falls back to the closest of \
          the 256 classic terminal colors. If detection gets it wrong, set \
-         `MAKI_TRUECOLOR=1` to force truecolor or `MAKI_TRUECOLOR=0` to force \
-         the fallback.\n"
+         `LLAMAKI_TRUECOLOR=1` to force truecolor or `LLAMAKI_TRUECOLOR=0` to \
+         force the fallback; the older `MAKI_TRUECOLOR` still works.\n"
     )
     .unwrap();
     writeln!(
@@ -238,7 +238,7 @@ fn write_net_section(out: &mut String) {
         out,
         "\
 ```lua
-maki.setup({{
+llamaki.setup({{
     net = {{
         allowed_private_hosts = {{ \"localhost:8080\", \"nas.lan\", \"10.0.0.0/8\" }},
     }},
@@ -443,13 +443,14 @@ group = \"Getting Started\"
 
 # Configuration
 
-Settings go in `init.lua`, a Lua script that calls `maki.setup()`. Same language as plugins.
+Settings go in `init.lua`, a Lua script that calls `llamaki.setup()`. Same language as plugins. `maki.setup` is the same function under the old name, so existing configs and plugins keep working.
 
 Two places, both optional:
 
-- **Global**: `~/.config/maki/init.lua`
-- **Project**: `.maki/init.lua` in the active Git checkout, or in the working
-  directory outside Git
+- **Global**: `~/.config/llamaki/init.lua`
+- **Project**: `.llamaki/init.lua` in the active Git checkout, or in the working
+  directory outside Git. A `.maki/init.lua` from before the rename is still
+  loaded when there is no `.llamaki/` one.
 
 When both exist, project settings override global ones. Neither file is required.
 A project `init.lua` runs only once you trust that folder, see
@@ -458,7 +459,7 @@ A project `init.lua` runs only once you trust that folder, see
 ## Example
 
 ```lua
-maki.setup({{
+llamaki.setup({{
     ui = {{
         splash_animation = true,
         mouse_scroll_lines = {mouse_scroll},
@@ -489,9 +490,9 @@ maki.setup({{
 
 All fields are optional. Typos in field names cause an error right away.
 
-`provider.allowed_models` is a list of glob patterns for qualified `provider/model-id` specs. `*` also matches `/`, so `opencode/*` includes nested model IDs. When the list is empty or omitted, every model is allowed. `provider.excluded_models` removes matching models after that, so exclusions always win. A project list replaces the matching global list; omit it to inherit or use `{{}}` to clear it. The policy applies to selectors, CLI and API model changes, delegation, and `maki models`.
+`provider.allowed_models` is a list of glob patterns for qualified `provider/model-id` specs. `*` also matches `/`, so `opencode/*` includes nested model IDs. When the list is empty or omitted, every model is allowed. `provider.excluded_models` removes matching models after that, so exclusions always win. A project list replaces the matching global list; omit it to inherit or use `{{}}` to clear it. The policy applies to selectors, CLI and API model changes, delegation, and `llamaki models`.
 
-`maki.setup()` can only be called once per init.lua.
+`llamaki.setup()` can only be called once per init.lua.
 
 ## Full Reference
 ",
@@ -547,7 +548,7 @@ All fields are optional. Typos in field names cause an error right away.
         out,
         "\
 ```lua
-maki.setup({{
+llamaki.setup({{
     plugins = {{
         bash = {{ timeout_secs = 180 }},
         websearch = {{ enabled = false }},
@@ -576,26 +577,28 @@ Maki follows platform directory conventions. On Linux and macOS that is XDG. On 
 
 | Purpose | Linux / macOS | Windows |
 |---------|---------------|---------|
-| Config | `~/.config/maki/` | `%APPDATA%\\maki\\` |
-| Data | `~/.local/share/maki/` | `%APPDATA%\\maki\\` |
-| State | `~/.local/state/maki/` | `%APPDATA%\\maki\\` |
-| Logs | `~/.local/logs/maki/` | `%APPDATA%\\maki\\` |
-| Cache | `~/.cache/maki/` | `%LOCALAPPDATA%\\maki\\` |
+| Config | `~/.config/llamaki/` | `%APPDATA%\\llamaki\\` |
+| Data | `~/.local/share/llamaki/` | `%APPDATA%\\llamaki\\` |
+| State | `~/.local/state/llamaki/` | `%APPDATA%\\llamaki\\` |
+| Logs | `~/.local/logs/llamaki/` | `%APPDATA%\\llamaki\\` |
+| Cache | `~/.cache/llamaki/` | `%LOCALAPPDATA%\\llamaki\\` |
 
-Config holds `init.lua`, `permissions.toml`, `mcp.toml`, `providers.toml`, and `commands/`. State holds sessions, auth tokens, memories, plans, folder trust, and model-tier overrides. The install script puts the binary under `%LOCALAPPDATA%\\maki` on Windows; that is separate from these runtime dirs.
+Config holds `init.lua`, `permissions.toml`, `mcp.toml`, `providers.toml`, and `commands/`. State holds sessions, auth tokens, memories, plans, folder trust, and model-tier overrides. The install script puts the binary under `%LOCALAPPDATA%\\llamaki` on Windows; that is separate from these runtime dirs.
 
-`~/.maki/` (or `%USERPROFILE%\\.maki\\`) is the layout older versions used. Maki does not read it anymore.
+After the rename an existing `maki` directory keeps being read and written, so a config, auth key or session from before it stays in place. Nothing moves behind your back, and a `llamaki` directory that exists wins. Projects work the same way: `.llamaki/` is read first, and an older `.maki/` still applies where `.llamaki/` has nothing to say. See [Folder Trust](/docs/folder-trust/).
+
+`~/.maki/` (or `%USERPROFILE%\\.maki\\`) is the layout older versions used. Llamaki does not read it anymore.
 
 ### Moving from ~/.maki/
 
-Maki moves `~/.maki/` into the locations above on the first start that finds it, before it reads or writes anything else, and shows where the files went. Files maki writes go to state. Your own files (`init.lua`, `lua/`, `permissions.toml`, `mcp.toml`, `providers.toml`, `.env`, `AGENTS.md`, `pack-lock.json`, `commands/`, `skills/`, `themes/` and `providers/`) go to config. Logs go to logs. Caches are rebuilt.
+Maki (now llamaki) moves `~/.maki/` into the locations above on the first start that finds it, before it reads or writes anything else, and shows where the files went. Files llamaki writes go to state. Your own files (`init.lua`, `lua/`, `permissions.toml`, `mcp.toml`, `providers.toml`, `.env`, `AGENTS.md`, `pack-lock.json`, `commands/`, `skills/`, `themes/` and `providers/`) go to config. Logs go to logs. Caches are rebuilt.
 
-When both places hold the same file, folder trust and recent models are merged. For any other file maki keeps the copy written last and moves the other one to `~/.maki.bak/`. The exception is `permissions.toml`: older versions applied the one in `~/.config/maki/`, so that one stays.
+When both places hold the same file, folder trust and recent models are merged. For any other file llamaki keeps the copy written last and moves the other one to `~/.maki.bak/`. The exception is `permissions.toml`: older versions applied the one in `~/.config/maki/`, so that one stays.
 
-Maki does not move a `~/.maki/` that is a symlink, because it most likely points into a dotfiles repository. Run the move yourself, or retry one that failed, with:
+Llamaki does not move a `~/.maki/` that is a symlink, because it most likely points into a dotfiles repository. Run the move yourself, or retry one that failed, with:
 
 ```
-maki migrate xdg
+llamaki migrate xdg
 ```
 
 ## Personal Instructions
@@ -603,7 +606,7 @@ maki migrate xdg
 On top of the project instruction files Maki loads from the git root down to the cwd (`AGENTS.md`, `CLAUDE.md`, and friends; see [Context](/docs/context/#instruction-files)), you can add:
 
 - `AGENTS.local.md` in any of those project directories for per-directory preferences (gitignored)
-- `~/.config/maki/AGENTS.md` for preferences that apply to all projects
+- `~/.config/llamaki/AGENTS.md` for preferences that apply to all projects
 - `instructions.files` in the global `init.lua` to replace the project file list, scoped per checkout with `instructions.overrides` (see [`instructions`](#instructions))
 
 All of these are added to the system prompt at the start of every session.
@@ -612,9 +615,9 @@ All of these are added to the system prompt at the start of every session.
 
 The `memory` tool and `/memory` command store small Markdown notes under the state directory, scoped per project:
 
-`…/state/maki/projects/<project-id>/memories/`
+`…/state/llamaki/projects/<project-id>/memories/`
 
-(Linux/macOS: `~/.local/state/maki/…`; Windows: `%APPDATA%\\maki\\…`). Use them for non-obvious gotchas and decisions that should survive across sessions. They are separate from skills and from `AGENTS.md`.
+(Linux/macOS: `~/.local/state/llamaki/…`; Windows: `%APPDATA%\\llamaki\\…`). Use them for non-obvious gotchas and decisions that should survive across sessions. They are separate from skills and from `AGENTS.md`.
 
 Related pages: [Skills](/docs/skills/), [CLI](/docs/cli/), [Providers](/docs/providers/#providers-toml)."
     )

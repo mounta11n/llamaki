@@ -1236,8 +1236,8 @@ mod tests {
     const ALLOWED: &str = "allowed";
     const DENIED: &str = "denied";
     const PROMPTS: &str = "prompts";
-    const PROJECT_DIR: &str = ".maki";
-    const PROJECT_PERMISSIONS: &str = ".maki/permissions.toml";
+    const PROJECT_DIR: &str = ".llamaki";
+    const PROJECT_PERMISSIONS: &str = ".llamaki/permissions.toml";
     const SESSIONS_DATA_DIR: &str = "sessions/data";
     const BASH_LOG: &str = "call.log";
     const OWN_SESSION: &str = "{own}";

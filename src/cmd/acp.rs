@@ -61,7 +61,9 @@ pub async fn run(
 ) -> Result<()> {
     // Taken before any `.env` loads, so a child for another folder never sees this one's.
     let child_env = env::vars_os().collect();
-    let relay = env::var_os(maki_acp::RELAYED_ENV).is_none();
+    let relay = maki_acp::RELAYED_ENVS
+        .iter()
+        .all(|name| env::var_os(name).is_none());
     let storage = StateDir::resolve().context("resolve data directory")?;
     maki_providers::model_registry::load(&storage);
 

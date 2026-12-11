@@ -125,7 +125,7 @@ const RELOAD_MANY_RUNNING_SUFFIX: &str = " background tasks would stop. /reload!
 const NEW_ONE_RUNNING: &str = "1 background task would stop. /new! starts anyway";
 const NEW_MANY_RUNNING_SUFFIX: &str = " background tasks would stop. /new! starts anyway";
 const AUTH_EXPIRED_MSG: &str =
-    "Token expired. Run `maki auth login` in another terminal, then press Enter to retry.";
+    "Token expired. Run `llamaki auth login` in another terminal, then press Enter to retry.";
 const FLASH_NO_PLAN: &str = "No plan file";
 const FLASH_PLAN_ACTION_LOST: &str = "The plugin host never took that plan action";
 const FLASH_PLAN_ACTION_FAILED: &str = "That plan action did not run";
@@ -2428,7 +2428,7 @@ impl App {
         self.reset_session()
     }
 
-    /// `maki trust` lives outside the TUI, so without this a "not now" or a
+    /// `llamaki trust` lives outside the TUI, so without this a "not now" or a
     /// `.maki/` created mid-session is unrecoverable without quitting.
     fn trust_folder(&mut self) -> Vec<Action> {
         let Some(question) = self.trust.grantable().cloned() else {

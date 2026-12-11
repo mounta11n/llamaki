@@ -91,7 +91,7 @@ impl InitFiles {
         if no_plugins {
             return InitFiles::Disabled;
         }
-        match project_config.gated_path(GatedFile::InitLua) {
+        match project_config.gated_path_with_legacy(GatedFile::InitLua) {
             Some(path) => InitFiles::GlobalAndProject(path),
             None => InitFiles::Global,
         }

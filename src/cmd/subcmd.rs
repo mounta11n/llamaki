@@ -86,8 +86,8 @@ async fn login_provider(slug: &str, storage: &StateDir) -> Result<()> {
         && known_outside_catalog(slug, &catalog_slugs().await)
     {
         bail!(
-            "providers.toml entry [{slug}] has no `protocol` and is not a models.dev provider, so maki cannot talk to it\n\
-             add `protocol` ({PROTOCOL_CHOICES}) and `base_url`, or run `maki auth login` and pick \"Custom provider...\"\n\n\
+            "providers.toml entry [{slug}] has no `protocol` and is not a models.dev provider, so llamaki cannot talk to it\n\
+             add `protocol` ({PROTOCOL_CHOICES}) and `base_url`, or run `llamaki auth login` and pick \"Custom provider...\"\n\n\
              See {PROVIDERS_TOML_DOCS}"
         );
     }
@@ -162,7 +162,7 @@ async fn login_provider(slug: &str, storage: &StateDir) -> Result<()> {
     } else {
         let env_var = resolve_api_key_env(slug, config.get(slug));
         println!(
-            "  Set API key via: {} or run: maki auth login {}",
+            "  Set API key via: {} or run: llamaki auth login {}",
             env_var, slug
         );
     }
@@ -185,7 +185,7 @@ fn known_outside_catalog(slug: &str, catalog_slugs: &[String]) -> bool {
     !catalog_slugs.is_empty() && !catalog_slugs.iter().any(|known| known == slug)
 }
 
-/// One line of the `maki auth login` picker.
+/// One line of the `llamaki auth login` picker.
 struct LoginRow {
     status: &'static str,
     label: String,
@@ -388,11 +388,11 @@ async fn login_custom(storage: &StateDir) -> Result<()> {
         println!("  Credentials: ~/.local/state/maki/auth/{}.json", slug);
     } else {
         println!(
-            "  Set API key via: {} or run: maki auth login {}",
+            "  Set API key via: {} or run: llamaki auth login {}",
             api_key_env, slug
         );
     }
-    println!("  Use with: maki -m {}/<model>", slug);
+    println!("  Use with: llamaki -m {}/<model>", slug);
 
     Ok(())
 }
@@ -466,7 +466,7 @@ pub async fn auth_logout(provider: &str, storage: &StateDir) -> Result<()> {
         "xai" => xai_auth::logout(storage)?,
         "copilot" => copilot_auth::logout(storage)?,
         _ => {
-            // Logging out forgets every credential maki keeps for the slug,
+            // Logging out forgets every credential llamaki keeps for the slug,
             // whichever way it was saved, so it never depends on the plugin
             // cooperating. The hook goes first, while a token it may want to
             // revoke upstream still exists, and a hook that fails is reported
@@ -539,7 +539,7 @@ pub async fn auth_status(storage: &StateDir) -> Result<()> {
             println!("  \x1b[34m●\x1b[0m {:<14} {} (configured)", b.slug, display);
         } else {
             println!(
-                "  \x1b[31m✗\x1b[0m {:<14} {} (run: maki auth login {})",
+                "  \x1b[31m✗\x1b[0m {:<14} {} (run: llamaki auth login {})",
                 b.slug, display, b.slug
             );
         }
@@ -549,7 +549,7 @@ pub async fn auth_status(storage: &StateDir) -> Result<()> {
         if load_plugin_auth(storage, &slug).is_some() {
             println!("  {CONFIGURED} {slug:<14} {display} (plugin login)");
         } else {
-            println!("  \x1b[31m✗\x1b[0m {slug:<14} {display} (run: maki auth login {slug})");
+            println!("  \x1b[31m✗\x1b[0m {slug:<14} {display} (run: llamaki auth login {slug})");
         }
     }
 
@@ -579,7 +579,7 @@ pub async fn auth_status(storage: &StateDir) -> Result<()> {
                 );
             } else {
                 println!(
-                    "  \x1b[31m✗\x1b[0m {:<14} {} (run: maki auth login {})",
+                    "  \x1b[31m✗\x1b[0m {:<14} {} (run: llamaki auth login {})",
                     slug, display, slug
                 );
             }
@@ -604,7 +604,7 @@ pub async fn auth_status(storage: &StateDir) -> Result<()> {
                 );
             } else {
                 println!(
-                    "  \x1b[31m✗\x1b[0m {:<14} {} (run: maki auth login {})",
+                    "  \x1b[31m✗\x1b[0m {:<14} {} (run: llamaki auth login {})",
                     entry.slug, entry.display_name, entry.slug
                 );
             }

@@ -88,8 +88,8 @@ runs, an edited plugin is still the old one.
 
 To debug, add `maki.log.info|warn|error(...)` calls. They write to `maki.log`
 in the dir `maki.env.logs_dir()` returns (Linux: `~/.local/logs/maki/`). The
-log keeps `info` and above. Set `MAKI_LOG=debug` to also keep `maki.log.debug`,
-or `MAKI_LOG=maki_lua=trace` to narrow it to one target. When a backtrace comes
+log keeps `info` and above. Set `LLAMAKI_LOG=debug` to also keep `llamaki.log.debug`,
+or `LLAMAKI_LOG=maki_lua=trace` to narrow it to one target. When a backtrace comes
 out useless, start maki with `--no-jit`: plugins then run on the interpreter,
 with full debug info.
 

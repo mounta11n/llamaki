@@ -24,8 +24,10 @@ const INSTALLER: Installer = Installer {
     args: &["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"],
 };
 
-const BACKUP_FILENAME: &str = "maki_backup";
-const INSTALL_DIR_ENV: &str = "MAKI_INSTALL_DIR";
+const BACKUP_FILENAME: &str = "llamaki_backup";
+/// The installer reads both, so a `MAKI_INSTALL_DIR` from before the rename
+/// still lands the update where the old binary was put.
+const INSTALL_DIR_ENVS: &[&str] = &["LLAMAKI_INSTALL_DIR", "MAKI_INSTALL_DIR"];
 
 struct Installer {
     url: &'static str,
@@ -79,7 +81,7 @@ pub enum UpdateError {
     #[error("failed to check latest version: {0}")]
     VersionCheck(#[from] VersionError),
 
-    #[error("maki was installed through an external package manager and cannot {0} itself")]
+    #[error("llamaki was installed through an external package manager and cannot {0} itself")]
     Disabled(&'static str),
 }
 
@@ -98,7 +100,7 @@ async fn fetch_script() -> Result<String, UpdateError> {
     response.text().await.map_err(fetch)
 }
 
-/// Where `maki update` keeps the binary it replaced, for `maki rollback`.
+/// Where `llamaki update` keeps the binary it replaced, for `llamaki rollback`.
 pub fn backup_path() -> Result<PathBuf, StorageError> {
     Ok(StateDir::resolve()?.path().join(BACKUP_FILENAME))
 }
@@ -123,14 +125,14 @@ fn execute_script(script: &str, install_dir: &Path) -> Result<(), UpdateError> {
     // Close our handle before spawning: on Windows, powershell -File refuses to
     // open the script while we still hold it open for write ("The process
     // cannot access the file ... it is being used by another process"), so
-    // every `maki update` on Windows fails. TempPath still deletes the file
+    // every `llamaki update` on Windows fails. TempPath still deletes the file
     // when dropped.
     let tmp_path = tmp.into_temp_path();
 
     let status = std::process::Command::new(INSTALLER.program)
         .args(INSTALLER.args)
         .arg(tmp_path.as_os_str())
-        .env(INSTALL_DIR_ENV, install_dir)
+        .env(INSTALL_DIR_ENVS[0], install_dir)
         .status()
         .map_err(UpdateError::ExecScript)?;
 
@@ -142,7 +144,7 @@ fn execute_script(script: &str, install_dir: &Path) -> Result<(), UpdateError> {
 
 fn current_exe_resolved() -> Result<PathBuf, UpdateError> {
     // canonicalize_clean drops the `\\?\` prefix Windows adds. Otherwise it leaks
-    // into MAKI_INSTALL_DIR and install.ps1 adds a second, duplicate PATH entry.
+    // into LLAMAKI_INSTALL_DIR and install.ps1 adds a second, duplicate PATH entry.
     std::env::current_exe()
         .map(|p| canonicalize_clean(&p))
         .map_err(UpdateError::CurrentExe)
@@ -162,7 +164,7 @@ fn needs_sudo(_path: &Path) -> bool {
 }
 
 /// Windows won't overwrite a running exe, but it will rename one. So rollback
-/// parks the live maki.exe as maki.exe.old, the same trick install.ps1 uses.
+/// parks the live llamaki.exe as llamaki.exe.old, the same trick install.ps1 uses.
 #[cfg(windows)]
 fn move_exe_aside(exe_path: &Path) -> Option<PathBuf> {
     let old = exe_path.with_extension("exe.old");
@@ -181,7 +183,7 @@ fn restore_backup(backup_path: &Path, exe_path: &Path) -> Result<(), UpdateError
         source: e,
     };
 
-    let tmp = exe_path.with_extension("maki_tmp");
+    let tmp = exe_path.with_extension("llamaki_tmp");
     if needs_sudo(exe_path) {
         println!("Restoring to {} (requires sudo)...", exe_path.display());
         let status = std::process::Command::new("sudo")
@@ -189,7 +191,7 @@ fn restore_backup(backup_path: &Path, exe_path: &Path) -> Result<(), UpdateError
                 "sh",
                 "-c",
                 r#"cp -- "$1" "$2" && mv -- "$2" "$3""#,
-                "maki-restore",
+                "llamaki-restore",
             ])
             .arg(backup_path)
             .arg(&tmp)
@@ -238,7 +240,10 @@ pub async fn update(skip_confirm: bool, no_color: bool) -> Result<(), UpdateErro
     println!();
 
     let exe_path = current_exe_resolved()?;
-    let install_dir = match std::env::var_os(INSTALL_DIR_ENV).filter(|d| !d.is_empty()) {
+    let install_dir = match INSTALL_DIR_ENVS
+        .iter()
+        .find_map(|name| std::env::var_os(name).filter(|d| !d.is_empty()))
+    {
         Some(dir) => PathBuf::from(dir),
         None => exe_path
             .parent()
@@ -271,7 +276,7 @@ pub async fn update(skip_confirm: bool, no_color: bool) -> Result<(), UpdateErro
     println!();
     println!("Updated successfully.");
     println!("Previous version saved to: {}", backup_path.display());
-    println!("To restore: maki rollback");
+    println!("To restore: llamaki rollback");
 
     Ok(())
 }
@@ -303,13 +308,14 @@ mod tests {
     const CURRENT_EXE_CONTENT: &str = "current_version";
     const BACKUP_EXE_CONTENT: &str = "backup_version";
     const STALE_OLD_CONTENT: &str = "stale_old_version";
+    const EXE_NAME: &str = "llamaki.exe";
 
     #[test_case(false; "clean")]
     #[test_case(true; "with_stale_old_file")]
     fn restore_backup_replaces_exe(has_stale_old: bool) {
         let dir = tempfile::tempdir().unwrap();
-        let exe_path = dir.path().join("maki.exe");
-        let backup_path = dir.path().join("maki_backup");
+        let exe_path = dir.path().join(EXE_NAME);
+        let backup_path = dir.path().join(BACKUP_FILENAME);
         let old_path = exe_path.with_extension("exe.old");
 
         std::fs::write(&exe_path, CURRENT_EXE_CONTENT).unwrap();

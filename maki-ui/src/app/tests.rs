@@ -12268,7 +12268,7 @@ fn question_about_a_gated_folder(project: &Path) -> TrustQuestion {
     question_about_a_folder(project)
 }
 
-/// `/trust` is `maki trust add --yes` from inside the TUI, so it has to leave
+/// `/trust` is `llamaki trust add --yes` from inside the TUI, so it has to leave
 /// the same record on disk. The reload is the other half: the project config it
 /// just granted only loads on a fresh start. A folder with nothing to load gets
 /// the same yes, which is what lets its project answers be saved.

@@ -1,6 +1,6 @@
-//! The executables maki used to run from the config `providers/` directory.
+//! The executables llamaki used to run from the config `providers/` directory.
 //! Nothing runs them anymore. This module finds the ones no Lua plugin has
-//! replaced yet, so startup can say so and `maki migrate providers` can hand
+//! replaced yet, so startup can say so and `llamaki migrate providers` can hand
 //! the user a prompt that ports them.
 
 use std::fmt::Write;
@@ -19,7 +19,7 @@ use crate::update;
 
 const PROVIDERS_DIR: &str = "providers";
 const INIT_FILE: &str = "init.lua";
-pub const MIGRATE_COMMAND: &str = "maki migrate providers";
+pub const MIGRATE_COMMAND: &str = "llamaki migrate providers";
 const PROMPT_TEMPLATE: &str = include_str!("prompts/provider_scripts.md");
 const SCRIPTS_SLOT: &str = "{scripts}";
 const PROVIDERS_DIR_SLOT: &str = "{providers_dir}";
@@ -35,7 +35,7 @@ const SCRIPT_MODELS: &str =
 const USED_MODELS: &str =
     ", including every model I used with it (listed next to the script above)";
 const VERSION_FLAG: &str = "--version";
-const VERSION_PREFIX: &str = "maki ";
+const VERSION_PREFIX: &str = "llamaki ";
 /// Every release before this one still ships the script loader.
 const FIRST_RELEASE_WITHOUT_SCRIPTS: &str = "0.5.8";
 #[cfg(unix)]
@@ -48,7 +48,7 @@ pub struct Script {
     pub path: PathBuf,
 }
 
-/// What the agent checks a port against, since the running maki can no longer
+/// What the agent checks a port against, since the running llamaki can no longer
 /// show what a script used to serve.
 pub struct Reference {
     pub old_maki: Option<PathBuf>,
@@ -71,7 +71,7 @@ impl Reference {
     }
 }
 
-/// The binary `maki update` replaced, when it is old enough to still run the
+/// The binary `llamaki update` replaced, when it is old enough to still run the
 /// scripts, and so can run the porting agent and show what the scripts served.
 fn old_maki() -> Option<PathBuf> {
     let path = update::backup_path().ok()?;
@@ -86,9 +86,11 @@ fn old_maki() -> Option<PathBuf> {
 }
 
 fn runs_scripts(version_output: &str) -> bool {
-    version_output
-        .trim()
-        .strip_prefix(VERSION_PREFIX)
+    let output = version_output.trim();
+    // A backup from before the rename still introduces itself as `maki`.
+    [VERSION_PREFIX, "maki "]
+        .into_iter()
+        .find_map(|prefix| output.strip_prefix(prefix))
         .is_some_and(|version| version::is_newer(FIRST_RELEASE_WITHOUT_SCRIPTS, version))
 }
 
@@ -110,7 +112,7 @@ pub fn providers_dir() -> Option<PathBuf> {
     paths::find_config_path(PROVIDERS_DIR)
 }
 
-/// Every file the script loader would have run, sorted by slug. A slug maki
+/// Every file the script loader would have run, sorted by slug. A slug llamaki
 /// ships or a non-executable file never loaded, so neither is listed.
 pub fn scripts_in(dir: &Path) -> Vec<Script> {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -269,7 +271,7 @@ mod tests {
     const SCRIPT_BODY: &str = "#!/bin/sh\n";
     const PORTABLE: &str = "acme";
     const SECOND: &str = "zeta-proxy";
-    const OLD_MAKI: &str = "/state/maki/maki_backup";
+    const OLD_MAKI: &str = "/state/llamaki/llamaki_backup";
 
     fn script(slug: &str) -> Script {
         Script {
@@ -399,11 +401,13 @@ mod tests {
         assert!(text.contains(USED_MODELS));
     }
 
-    #[test_case("maki 0.5.7\n", true ; "last_release_with_scripts")]
-    #[test_case("maki 0.2.0", true ; "old_release")]
-    #[test_case("maki 0.5.8", false ; "first_release_without_scripts")]
-    #[test_case("maki 1.0.0", false ; "newer_release")]
-    #[test_case("maki garbage", false ; "unparsable_version")]
+    #[test_case("llamaki 0.5.7\n", true ; "last_release_with_scripts")]
+    #[test_case("maki 0.5.7", true ; "pre_rename_backup")]
+    #[test_case("maki 0.5.8", false ; "pre_rename_without_scripts")]
+    #[test_case("llamaki 0.2.0", true ; "old_release")]
+    #[test_case("llamaki 0.5.8", false ; "first_release_without_scripts")]
+    #[test_case("llamaki 1.0.0", false ; "newer_release")]
+    #[test_case("llamaki garbage", false ; "unparsable_version")]
     #[test_case("", false ; "no_output")]
     fn runs_scripts_only_before_the_removal(output: &str, expected: bool) {
         assert_eq!(runs_scripts(output), expected);

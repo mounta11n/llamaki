@@ -30,8 +30,8 @@ use ratatui_image::picker::ProtocolType;
 use tokio::process::Command as ProcessCommand;
 use tokio::time::timeout;
 
-const FALLBACK_NOTIFICATION_MESSAGE: &str = "Maki needs attention";
-const NOTIFICATION_TITLE: &str = "Maki";
+const FALLBACK_NOTIFICATION_MESSAGE: &str = "Llamaki needs attention";
+const NOTIFICATION_TITLE: &str = "Llamaki";
 const BELL_SEQUENCE: &str = "\u{7}";
 /// XTPUSHTITLE saves whatever title the shell left on the window, so the
 /// matching XTPOPTITLE on exit or suspend hands it back and no plugin
@@ -41,7 +41,7 @@ const POP_WINDOW_TITLE_SEQUENCE: &str = "\u{1b}[23;2t";
 /// Raw mode is already on when the tmux query runs, so a wedged tmux server
 /// must not be able to hang startup with Ctrl-C disabled.
 const TMUX_QUERY_TIMEOUT: Duration = Duration::from_millis(500);
-const PROGRAM_STATUS_APP: &str = "maki";
+const PROGRAM_STATUS_APP: &str = "llamaki";
 const PROGRAM_STATUS_TITLE_MAX_BYTES: usize = 192;
 const PROGRAM_STATUS_MSG_MAX_BYTES: usize = 2048;
 const PROGRAM_STATUS_CLEAR: &str = "state=clear";
@@ -76,7 +76,7 @@ pub(crate) enum ClipboardRoute {
     NativeAndOsc52,
 }
 
-/// What the terminal Maki writes to can do, read once from the environment.
+/// What the terminal Llamaki writes to can do, read once from the environment.
 /// A multiplexer is that terminal, so its entry wins over the one it runs in.
 pub(crate) struct TerminalCaps {
     mux: TerminalMux,
@@ -1003,9 +1003,9 @@ mod tests {
         assert!(!auto_supports_osc9(&terminal, None));
     }
 
-    #[test_case(None, ProgramState::Working, "", None, "state=working:app=maki" ; "empty_title_omitted")]
-    #[test_case(None, ProgramState::Blocked(BlockedKind::Question), "fix\nbug", Some("Ask"), "state=blocked:kind=question:app=maki:title=Zml4IGJ1Zw==:msg=QXNr" ; "blocked_kind_title_and_msg")]
-    #[test_case(Some("3"), ProgramState::Done, "\u{7}\t", None, "state=done:id=3:app=maki" ; "id_and_control_only_title")]
+    #[test_case(None, ProgramState::Working, "", None, "state=working:app=llamaki" ; "empty_title_omitted")]
+    #[test_case(None, ProgramState::Blocked(BlockedKind::Question), "fix\nbug", Some("Ask"), "state=blocked:kind=question:app=llamaki:title=Zml4IGJ1Zw==:msg=QXNr" ; "blocked_kind_title_and_msg")]
+    #[test_case(Some("3"), ProgramState::Done, "\u{7}\t", None, "state=done:id=3:app=llamaki" ; "id_and_control_only_title")]
     fn program_status_body_cases(
         id: Option<&str>,
         state: ProgramState,
@@ -1097,8 +1097,8 @@ mod tests {
 
     #[test]
     fn window_title_roundtrips_mux_passthrough() {
-        const TITLE: &str = "maki";
-        const OSC2_SEQUENCE: &str = "\u{1b}]2;maki\u{7}";
+        const TITLE: &str = "llamaki";
+        const OSC2_SEQUENCE: &str = "\u{1b}]2;llamaki\u{7}";
 
         let tmux = window_title_sequence(TerminalMux::Tmux, TITLE);
         let screen = window_title_sequence(TerminalMux::Screen, TITLE);

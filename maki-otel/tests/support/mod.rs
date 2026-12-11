@@ -11,7 +11,7 @@ use std::thread::JoinHandle;
 const OK_RESPONSE: &[u8] = b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n";
 const CONTENT_LENGTH: &str = "content-length";
 /// Read by maki and by the OpenTelemetry SDK.
-const ENV_PREFIXES: [&str; 2] = ["OTEL_", "MAKI_"];
+const ENV_PREFIXES: [&str; 3] = ["OTEL_", "LLAMAKI_", "MAKI_"];
 
 pub struct Request {
     pub target: String,

@@ -1,18 +1,18 @@
 +++
-title = "Maki Docs"
+title = "Llamaki Docs"
 sort_by = "weight"
 +++
 
-# Maki Docs
+# Llamaki Docs
 
-Maki is a terminal coding agent written in Rust, built bottom up to spend as few tokens as possible without getting dumber. Point it at a repo, pick a provider, and it reads, searches, edits, and runs code for you.
+Llamaki is a terminal coding agent written in Rust, built bottom up to spend as few tokens as possible without getting dumber. It is an opinionated fork of [maki](https://github.com/tontinton/maki), with its own look and its own release line. Point it at a repo, pick a provider, and it reads, searches, edits, and runs code for you.
 
 The docs are sorted by what you came here to do:
 
 <div class="doc-group">
   <div class="doc-group-head">
     <span class="eyebrow">Getting Started</span>
-    <span class="tagline">new to maki</span>
+    <span class="tagline">new to Llamaki</span>
   </div>
   <div class="card-grid">
     <a class="card" href="/docs/quick-start/"><span class="card-title">Quick Start</span><span class="card-desc">Install, connect a provider, first session.</span></a>
@@ -30,7 +30,7 @@ The docs are sorted by what you came here to do:
     <a class="card" href="/docs/plugins/"><span class="card-title">Plugins</span><span class="card-desc">Add your own tools and commands in Lua, or let the agent write them.</span></a>
     <a class="card" href="/docs/background-tasks/"><span class="card-title">Background Tasks</span><span class="card-desc">Press Ctrl+B to keep a build or subagent running while the agent carries on.</span></a>
     <a class="card" href="/docs/headless/"><span class="card-title">Headless Mode</span><span class="card-desc">--print for scripts and CI. Drop-in Claude Code compatible.</span></a>
-    <a class="card" href="/docs/acp/"><span class="card-title">ACP</span><span class="card-desc">Drive Maki from your editor, like Zed, over the Agent Client Protocol.</span></a>
+    <a class="card" href="/docs/acp/"><span class="card-title">ACP</span><span class="card-desc">Drive Llamaki from your editor, like Zed, over the Agent Client Protocol.</span></a>
   </div>
 </div>
 
@@ -40,7 +40,7 @@ The docs are sorted by what you came here to do:
     <span class="tagline">wondering why</span>
   </div>
   <div class="card-grid">
-    <a class="card" href="/docs/token-economy/"><span class="card-title">Token Economy</span><span class="card-desc">Where tokens go in an agent loop, and every trick Maki uses to spend fewer of them.</span></a>
+    <a class="card" href="/docs/token-economy/"><span class="card-title">Token Economy</span><span class="card-desc">Where tokens go in an agent loop, and every trick Llamaki uses to spend fewer of them.</span></a>
     <a class="card" href="/docs/context/"><span class="card-title">Context</span><span class="card-desc">What enters the model's context and when, and where to put project knowledge.</span></a>
   </div>
 </div>
@@ -54,7 +54,7 @@ The docs are sorted by what you came here to do:
     <a class="card" href="/docs/tools/"><span class="card-title">Tools</span><span class="card-desc">Every built-in tool and its parameters.</span></a>
     <a class="card" href="/docs/providers/"><span class="card-title">Providers</span><span class="card-desc">Model catalogs, env vars, providers.toml, model tiers.</span></a>
     <a class="card" href="/docs/permissions/"><span class="card-title">Permissions</span><span class="card-desc">What runs freely, what asks first, TOML rules.</span></a>
-    <a class="card" href="/docs/folder-trust/"><span class="card-title">Folder Trust</span><span class="card-desc">Whether a project's .maki config may run on your machine.</span></a>
+    <a class="card" href="/docs/folder-trust/"><span class="card-title">Folder Trust</span><span class="card-desc">Whether a project's .llamaki config may run on your machine.</span></a>
     <a class="card" href="/docs/notifications/"><span class="card-title">Notifications</span><span class="card-desc">Know when a session finishes or needs your input.</span></a>
     <a class="card" href="/docs/mcp/"><span class="card-title">MCP</span><span class="card-desc">External tool servers over stdio or HTTP.</span></a>
     <a class="card" href="/docs/commands/"><span class="card-title">Commands</span><span class="card-desc">The / palette, sessions, toggles, custom commands.</span></a>
@@ -67,4 +67,4 @@ The docs are sorted by what you came here to do:
   </div>
 </div>
 
-Something missing or wrong? Open an issue on [GitHub](https://github.com/tontinton/maki).
+Something missing or wrong? Open an issue on [GitHub](https://github.com/mounta11n/llamaki).

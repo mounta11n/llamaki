@@ -1,4 +1,4 @@
-Maki is an AI coding agent (like Claude Code and opencode), that is built bottom up to optimize costs and number of tokens used, while not sacrificing performance too much.
+Llamaki is an AI coding agent (like Claude Code and opencode), a standalone fork of [maki](https://github.com/tontinton/maki), built bottom up to optimize costs and number of tokens used, while not sacrificing performance too much.
 
 ## This is a fork, not a contribution branch
 
@@ -15,9 +15,17 @@ This repo is Yazan's own fork of [tontinton/maki](https://github.com/tontinton/m
 Read `UPSTREAM.md` before touching versioning, self-update or upstream remotes. Short version:
 
 - Own version line, started at `0.1.0`; upstream's 0.7.x means nothing here. Fork point and sync state live in `UPSTREAM.md`.
-- Self-update and the startup version check talk to **mounta11n/llamaki** releases only, and the installer comes from this repo (`custom` branch), never from maki.sh. The binary is still called `maki` until the identity rename (step 2 in `UPSTREAM.md`).
+- Self-update and the startup version check talk to **mounta11n/llamaki** releases only, and the installer comes from this repo (`custom` branch), never from maki.sh. The binary is `llamaki` (crate names are still `maki-*` until step 3 in `UPSTREAM.md`).
 - Upstream is tracked selectively: cherry-pick provider/security/agent fixes with `-x`, skip UI changes, record the last reviewed SHA in `UPSTREAM.md`.
 - Release = bump `workspace.package.version`, refresh `Cargo.lock`, tag `vX.Y.Z` on `custom`, push. The workflow rejects tags that mismatch the Cargo version. Plain numeric tags only, the update check cannot parse prereleases.
+
+## Identity invariants after the rename
+
+- **Paths** (`maki-storage/src/paths.rs`): per base dir an existing `llamaki` dir wins, an existing `maki` dir keeps being used, otherwise `llamaki`. Nothing moves automatically. `state/` and `logs/` always share one name (`state_logs`), so sessions and logs never split across names.
+- **Project dir**: `.llamaki/` first, `.maki/` still read. `permissions.toml` is merged from both, and the merge may only ever restrict more: a legacy `deny = true` survives any `.llamaki` overlay, and an overlay cannot retract a legacy deny (`merge_scope_set`). Writes go to `.llamaki/`.
+- **Lua**: the global is one table under both names (`llamaki == maki`, `build_env` in `maki-lua/src/runtime.rs`). Keep the alias. `require("maki.*")`, `maki-plugin-dev`, `min_maki_version` and the generated `maki.d.luau`/lua-api docs keep the old names until step 3.
+- **Env**: read `LLAMAKI_*` first, `MAKI_*` as fallback; variables we set for child processes go out under both names. `LLAMAKI_DISABLE_UPDATE` or `MAKI_DISABLE_UPDATE` at build time disables self-update.
+- **Left at maki on purpose**: provider identifiers (`originator=maki`, xAI client id, Copilot `editor-version`, OpenRouter/Requesty referer) because external auth systems see them, OTel metric/event names (`maki.*`; only `service.name`/scope changed), and `MakiId` (serde is name-free, no `LOG_FORMAT_VERSION` bump).
 
 
 ## Code guidelines

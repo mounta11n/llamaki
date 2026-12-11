@@ -25,7 +25,8 @@ use tracing_subscriber::registry::LookupSpan;
 
 use crate::provider_scripts;
 
-const LOG_ENV: &str = "MAKI_LOG";
+const LOG_ENV: &str = "LLAMAKI_LOG";
+const LEGACY_LOG_ENV: &str = "MAKI_LOG";
 const LOG_ENV_SHARED: &str = "RUST_LOG";
 const DEFAULT_LOG_LEVEL: LevelFilter = LevelFilter::INFO;
 
@@ -104,7 +105,7 @@ async fn fallback_model(provider_config: &ProviderConfig) -> Result<Model> {
             ""
         };
         eyre!(
-            "no provider available - set an API key (e.g. ANTHROPIC_API_KEY), run `maki auth login`, or use -m to specify a model{policy_note}\n\nSee https://maki.sh/docs/providers/ for setup instructions"
+            "no provider available - set an API key (e.g. ANTHROPIC_API_KEY), run `llamaki auth login`, or use -m to specify a model{policy_note}\n\nSee https://maki.sh/docs/providers/ for setup instructions"
         )
     })
 }
@@ -256,7 +257,8 @@ impl<'a> MakeWriter<'a> for SharedWriter {
     }
 }
 
-/// `MAKI_LOG` is ours and is taken literally, `MAKI_LOG=off` included.
+/// `LLAMAKI_LOG` is ours and is taken literally, `LLAMAKI_LOG=off` included.
+/// The older `MAKI_LOG` still works when the new name is unset.
 ///
 /// `RUST_LOG` belongs to every Rust program on the machine, and `EnvFilter`
 /// drops any target no directive names, so a `RUST_LOG=other_crate=debug` left
@@ -266,7 +268,8 @@ impl<'a> MakeWriter<'a> for SharedWriter {
 /// variable can add to our logs and never take them away.
 fn log_filter() -> EnvFilter {
     let read = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
-    build_log_filter(read(LOG_ENV).as_deref(), read(LOG_ENV_SHARED).as_deref())
+    let ours = read(LOG_ENV).or_else(|| read(LEGACY_LOG_ENV));
+    build_log_filter(ours.as_deref(), read(LOG_ENV_SHARED).as_deref())
 }
 
 /// Pure core of `log_filter`, so tests never have to set a process wide

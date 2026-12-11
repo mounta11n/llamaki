@@ -50,7 +50,7 @@ pub fn permission_options(project_trusted: bool) -> Vec<PermissionOption> {
 /// `.maki/permissions.toml` once the folder is trusted, the same as the TUI.
 /// An ACP session never asks about trust, so an untrusted folder keeps both of
 /// them in memory, collects nothing, and says so in the reject label. A deny
-/// that has to outlive the session needs `maki trust add` on the folder or a
+/// that has to outlive the session needs `llamaki trust add` on the folder or a
 /// rule in the global permissions file.
 pub fn outcome_to_answer(outcome: &RequestPermissionOutcome) -> PermissionAnswer {
     match outcome {

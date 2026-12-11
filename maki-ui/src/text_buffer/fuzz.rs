@@ -2,8 +2,9 @@
 //! checked against a plain model: [`ModelMark::remap`] for marks, the byte
 //! names in [`Driver::atoms`] for stale edits, [`Driver::undo_texts`] for
 //! undo. A failure replays with
-//! `MAKI_FUZZ_SEED=N cargo nextest run -p maki-ui random_ops`.
-//! `MAKI_FUZZ_SEEDS=N` runs the first N seeds instead of the default.
+//! `LLAMAKI_FUZZ_SEED=N cargo nextest run -p maki-ui random_ops`, or the older
+//! `MAKI_FUZZ_SEED=N`. `LLAMAKI_FUZZ_SEEDS=N` runs the first N seeds instead
+//! of the default, and `MAKI_FUZZ_SEEDS` still does the same.
 
 use std::collections::VecDeque;
 use std::env;
@@ -23,8 +24,9 @@ use super::{
     VirtTextPos, sanitize,
 };
 
-const SEED_VAR: &str = "MAKI_FUZZ_SEED";
-const SEEDS_VAR: &str = "MAKI_FUZZ_SEEDS";
+const SEED_VARS: [&str; 2] = ["LLAMAKI_FUZZ_SEED", "MAKI_FUZZ_SEED"];
+const SEEDS_VARS: [&str; 2] = ["LLAMAKI_FUZZ_SEEDS", "MAKI_FUZZ_SEEDS"];
+const SEED_ENV: &str = SEED_VARS[0];
 const SEEDS: u64 = 12;
 pub(crate) const OPS_PER_SEED: usize = 300;
 
@@ -170,23 +172,30 @@ impl Odds for Rng {
     }
 }
 
-/// The one seed in `MAKI_FUZZ_SEED`, else the first `MAKI_FUZZ_SEEDS` or
-/// {default}.
+fn first_env(names: &[&str]) -> Option<String> {
+    names.iter().find_map(|name| env::var(name).ok())
+}
+
+/// The one seed in `LLAMAKI_FUZZ_SEED`, else the first `LLAMAKI_FUZZ_SEEDS` or
+/// {default}. Each old name works when its new one is unset.
 pub(crate) fn seeds(default: u64) -> Range<u64> {
-    match env::var(SEED_VAR) {
-        Ok(seed) => {
+    let count = |names: &[&str]| {
+        first_env(names)
+            .map(|value| {
+                value
+                    .parse()
+                    .unwrap_or_else(|_| panic!("{} must be a number", names[0]))
+            })
+            .unwrap_or(default)
+    };
+    match first_env(&SEED_VARS) {
+        Some(seed) => {
             let seed: u64 = seed
                 .parse()
-                .unwrap_or_else(|_| panic!("{SEED_VAR} must be a number"));
+                .unwrap_or_else(|_| panic!("{} must be a number", SEED_VARS[0]));
             seed..seed + 1
         }
-        Err(_) => {
-            0..env::var(SEEDS_VAR).map_or(default, |count| {
-                count
-                    .parse()
-                    .unwrap_or_else(|_| panic!("{SEEDS_VAR} must be a number"))
-            })
-        }
+        None => 0..count(&SEEDS_VARS),
     }
 }
 
@@ -316,7 +325,7 @@ impl Driver {
             raw: false,
             stashed: Default::default(),
             log: VecDeque::new(),
-            full_log: env::var_os(SEED_VAR).is_some(),
+            full_log: SEED_VARS.iter().any(|name| env::var_os(name).is_some()),
         }
     }
 
@@ -324,7 +333,7 @@ impl Driver {
     pub fn context(&self) -> String {
         let ops: Vec<&str> = self.log.iter().map(String::as_str).collect();
         format!(
-            "seed {} ({SEED_VAR}={} replays it), value {:?}, cursor {}, anchor {:?}, last ops:\n  {}",
+            "seed {} ({SEED_ENV}={} replays it), value {:?}, cursor {}, anchor {:?}, last ops:\n  {}",
             self.seed,
             self.seed,
             self.buffer.value(),

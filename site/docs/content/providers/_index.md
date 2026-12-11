@@ -751,7 +751,7 @@ maki migrate providers | pbcopy
 If a script was your only way to reach a model, the new maki has no model to run the prompt with. Use the binary that `maki update` replaced, which it keeps in the state directory. Releases before 0.5.8 still run scripts, and when the backup is one of them, `maki migrate providers` shows the command:
 
 ```bash
-~/.local/state/maki/maki_backup "$(maki migrate providers)"
+~/.local/state/llamaki/llamaki_backup "$(llamaki migrate providers)"
 ```
 
 With the old binary, the agent also checks that each plugin lists the same models the script did. The next `maki update` overwrites the backup, so port your scripts before you update again. Without a backup, paste the prompt into another agent.

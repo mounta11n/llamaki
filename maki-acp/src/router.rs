@@ -1,4 +1,4 @@
-//! Relays sessions of other project folders to one child `maki acp` per folder,
+//! Relays sessions of other project folders to one child `llamaki acp` per folder,
 //! so plugins, `init.lua`, `.env`, the process cwd and `AGENTS.md` stay per
 //! project.
 //!
@@ -17,7 +17,7 @@
 //! Children never touch server state: their output comes back through the sink
 //! as events, and everything for the client goes out on `out_tx`.
 //!
-//! A child runs with [`RELAYED_ENV`] set and never relays further.
+//! A child runs with [`RELAYED_ENVS`] set and never relays further.
 
 use std::collections::{HashMap, VecDeque};
 use std::env;
@@ -38,8 +38,9 @@ use tokio::time::timeout;
 use tokio_util::task::AbortOnDropHandle;
 use tracing::{debug, info, warn};
 
-/// Set in every child's env. A process that sees it runs every session itself.
-pub const RELAYED_ENV: &str = "MAKI_ACP_RELAYED";
+/// Set in every child's env, under both the new and the old name. A process
+/// that sees either runs every session itself.
+pub const RELAYED_ENVS: [&str; 2] = ["LLAMAKI_ACP_RELAYED", "MAKI_ACP_RELAYED"];
 const RELAYED_VALUE: &str = "1";
 const JSONRPC_VERSION: &str = "2.0";
 const INITIALIZE: &str = "initialize";
@@ -265,7 +266,7 @@ impl Relay {
         }
     }
 
-    /// Closes every child's stdin, which ends `maki acp`, and kills the ones
+    /// Closes every child's stdin, which ends `llamaki acp`, and kills the ones
     /// still running after the grace period.
     pub async fn shutdown(&mut self) {
         self.sessions.clear();
@@ -472,7 +473,7 @@ fn spawn_process(folder: &Path, child_env: &[(OsString, OsString)]) -> io::Resul
         .current_dir(folder)
         .env_clear()
         .envs(child_env.iter().map(|(key, value)| (key, value)))
-        .env(RELAYED_ENV, RELAYED_VALUE)
+        .envs(RELAYED_ENVS.map(|name| (name, RELAYED_VALUE)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

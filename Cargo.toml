@@ -12,6 +12,10 @@ keywords = ["ai", "agent", "cli", "tui", "coding"]
 categories = ["command-line-utilities", "development-tools"]
 rust-version.workspace = true
 
+[[bin]]
+name = "llamaki"
+path = "src/main.rs"
+
 [lints]
 workspace = true
 

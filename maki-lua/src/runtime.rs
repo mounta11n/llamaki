@@ -4192,6 +4192,9 @@ impl LuaRuntime {
         require_root: Option<RequireRoot>,
     ) -> Result<mlua::Table, mlua::Error> {
         let env = self.lua.create_table()?;
+        // Same table under both names: new code says `llamaki`, existing
+        // plugins and user configs keep their `maki`.
+        env.set("llamaki", maki.clone())?;
         env.set("maki", maki)?;
 
         env.set("require", self.create_require_fn(&env, require_root)?)?;

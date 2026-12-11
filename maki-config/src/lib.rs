@@ -16,12 +16,17 @@ use strum::VariantArray;
 use thiserror::Error;
 use tracing::warn;
 
-const PROJECT_DIR: &str = ".maki";
+const PROJECT_DIR: &str = ".llamaki";
+const LEGACY_PROJECT_DIR: &str = ".maki";
 const PERMISSIONS_FILE: &str = "permissions.toml";
 const ENV_FILE: &str = ".env";
 const OLD_MCP_PREFIX: &str = "mcp:";
+const PROVIDER_ENV: &str = "LLAMAKI_PROVIDER";
+const API_KEY_ENV: &str = "LLAMAKI_API_KEY";
+const LEGACY_PROVIDER_ENV: &str = "MAKI_PROVIDER";
+const LEGACY_API_KEY_ENV: &str = "MAKI_API_KEY";
 pub const UNTRUSTED_PROJECT_WRITE: &str =
-    "folder is not trusted, so nothing was saved to .maki/permissions.toml";
+    "folder is not trusted, so nothing was saved to .llamaki/permissions.toml";
 
 /// Held across `append_permission_rule`'s read-modify-write, so always-answers
 /// from any session or tab of this process land one after another instead of
@@ -398,6 +403,25 @@ pub const TOP_LEVEL_FIELDS: &[ConfigField] = &[
 /// `Bearer ` with nothing after it). An unterminated `${` passes through
 /// literally; there is no escape syntax for a literal `${`.
 pub fn expand_env(value: &str) -> Result<String, String> {
+    expand_env_with(value, |var| {
+        std::env::var(renamed_env(var).unwrap_or(var)).ok()
+    })
+}
+
+/// A config file that already spells `${MAKI_…}` keeps working, but a foreign
+/// `MAKI_*` value (see `maki-providers`) must not widen the rename, so only the
+/// two names maki itself documents are read under both prefixes.
+fn renamed_env(var: &str) -> Option<&'static str> {
+    match var {
+        LEGACY_PROVIDER_ENV => Some(PROVIDER_ENV),
+        LEGACY_API_KEY_ENV => Some(API_KEY_ENV),
+        _ => None,
+    }
+}
+
+/// The lookup is passed in so the expansion rules are testable without
+/// touching the process environment.
+fn expand_env_with(value: &str, env: impl Fn(&str) -> Option<String>) -> Result<String, String> {
     let mut out = String::with_capacity(value.len());
     let mut rest = value;
     while let Some(start) = rest.find("${") {
@@ -406,8 +430,8 @@ pub fn expand_env(value: &str) -> Result<String, String> {
         match after.find('}') {
             Some(end) => {
                 let var = &after[..end];
-                match std::env::var(var) {
-                    Ok(v) if !v.is_empty() => out.push_str(&v),
+                match env(var) {
+                    Some(v) if !v.is_empty() => out.push_str(&v),
                     _ => return Err(var.to_string()),
                 }
                 rest = &after[end + 1..];
@@ -929,6 +953,34 @@ impl PermissionsFileConfig {
             perms.allow = None;
             perms.default = None;
         }
+    }
+}
+
+impl ToolPermissions {
+    fn merge(&mut self, over: Self) {
+        if over.default.is_some() {
+            self.default = over.default;
+        }
+        merge_scope_set(&mut self.allow, over.allow, false);
+        merge_scope_set(&mut self.deny, over.deny, true);
+    }
+}
+
+fn merge_scope_set(base: &mut Option<ScopeSet>, over: Option<ScopeSet>, deny: bool) {
+    let Some(over) = over else { return };
+    // Stacking a deny may only ever restrict more: a legacy deny-all survives
+    // the overlay, and the overlay cannot retract a legacy deny.
+    if deny
+        && matches!(
+            (&*base, &over),
+            (Some(ScopeSet::All(true)), _) | (_, ScopeSet::All(false))
+        )
+    {
+        return;
+    }
+    match (base, over) {
+        (Some(ScopeSet::Scopes(scopes)), ScopeSet::Scopes(more)) => scopes.extend(more),
+        (base, over) => *base = Some(over),
     }
 }
 
@@ -2024,7 +2076,8 @@ fn normalize_remote_url(url: &str) -> String {
 }
 
 /// OpenTelemetry export settings. Every field also has an `OTEL_*` (or
-/// `MAKI_*`) environment variable, which wins over what is set here.
+/// `LLAMAKI_*`, or the older `MAKI_*`) environment variable, which wins over
+/// what is set here.
 ///
 /// Fields stay optional: `maki-otel` owns the defaults, so the meaning of
 /// "unset" is decided in one place.
@@ -2033,7 +2086,7 @@ fn normalize_remote_url(url: &str) -> String {
 #[config(section = "telemetry")]
 pub struct TelemetryConfig {
     #[config(default = None, ty = "bool", default_doc = "false",
-             env = "MAKI_ENABLE_TELEMETRY",
+             env = "LLAMAKI_ENABLE_TELEMETRY, MAKI_ENABLE_TELEMETRY",
              desc = "Master switch")]
     pub enabled: Option<bool>,
 
@@ -2168,7 +2221,7 @@ pub struct TelemetryConfig {
     pub log_tool_details: Option<bool>,
 
     #[config(default = None, ty = "integer", default_doc = "10240",
-             env = "MAKI_OTEL_CONTENT_MAX_LENGTH",
+             env = "LLAMAKI_OTEL_CONTENT_MAX_LENGTH, MAKI_OTEL_CONTENT_MAX_LENGTH",
              desc = "Character cap on any logged prompt or tool input")]
     pub content_max_length: Option<usize>,
 }
@@ -2550,7 +2603,7 @@ fn load_env_files_with_global(global_env: Option<&Path>, project_config: &Projec
     if let Some(path) = global_env {
         collect_env_vars(path, &mut vars);
     }
-    if let Some(path) = project_config.gated_path(GatedFile::Env) {
+    if let Some(path) = project_config.gated_path_with_legacy(GatedFile::Env) {
         collect_env_vars(&path, &mut vars);
     }
 
@@ -2586,14 +2639,42 @@ fn load_permissions_inner(
     // The one deliberate exception to the gate: read at any trust level so a
     // repository can narrow the agent inside it, then stripped down to its deny
     // scopes when nobody vouched for the folder.
+    //
+    // Both directories are read, `.llamaki/` second so its rules win: they are
+    // a permission list, so stacking them can only ever restrict more. Reading
+    // `.maki/` even when `.llamaki/` exists is what keeps a repository's deny
+    // rules in force across the rename.
     let mut project_perms =
-        read_permissions_file(&project_config.project_file(GatedFile::Permissions))
+        read_permissions_file(&project_config.legacy_project_file(GatedFile::Permissions))
             .unwrap_or_default();
+    if let Some(perms) = read_permissions_file(&project_config.project_file(GatedFile::Permissions))
+    {
+        merge_permissions(&mut project_perms, perms);
+    }
     if !project_config.is_trusted() {
         project_perms.restrict_to_deny_scopes();
     }
 
     build_permissions(global_perms, project_perms)
+}
+
+/// A tool naming the same effect in both files keeps both lists, so the one
+/// that runs first cannot make the other's deny unreachable. A later file wins
+/// on the default, on `allow = true/false`, and on MCP defaults.
+fn merge_permissions(base: &mut PermissionsFileConfig, overlay: PermissionsFileConfig) {
+    if overlay.default.is_some() {
+        base.default = overlay.default;
+    }
+    for (tool, over) in overlay.tools {
+        match base.tools.get_mut(&tool) {
+            Some(under) => under.merge(over),
+            None => {
+                base.tools.insert(tool, over);
+            }
+        }
+    }
+    base.mcp_rules.extend(overlay.mcp_rules);
+    base.mcp_defaults.extend(overlay.mcp_defaults);
 }
 
 fn read_permissions_file(path: &Path) -> Option<PermissionsFileConfig> {
@@ -2833,9 +2914,22 @@ mod tests {
     }
 
     fn write_project_permissions(dir: &Path, content: &str) {
-        let perms_dir = dir.join(PROJECT_DIR);
+        write_project_permissions_in(dir, PROJECT_DIR, content);
+    }
+
+    fn write_project_permissions_in(dir: &Path, project_dir: &str, content: &str) {
+        let perms_dir = dir.join(project_dir);
         fs::create_dir_all(&perms_dir).unwrap();
         fs::write(perms_dir.join(PERMISSIONS_FILE), content).unwrap();
+    }
+
+    fn permission_scopes(perms: &PermissionsConfig, effect: Effect) -> Vec<&str> {
+        perms
+            .rules
+            .iter()
+            .filter(|rule| rule.effect == effect)
+            .filter_map(|rule| rule.scope.as_deref())
+            .collect()
     }
 
     #[test_case("12000", CompactionBuffer::Tokens(12_000) ; "tokens_number")]
@@ -3838,6 +3932,108 @@ mod tests {
         );
     }
 
+    #[test_case(PROJECT_DIR ; "only_the_new_dir")]
+    #[test_case(LEGACY_PROJECT_DIR ; "only_the_old_dir")]
+    fn a_trusted_folder_reads_permissions_from_either_dir(project_dir: &str) {
+        let dir = TempDir::new().unwrap();
+        write_project_permissions_in(
+            dir.path(),
+            project_dir,
+            &format!("[bash]\nallow = [\"{ALLOW_SCOPE}\"]\n"),
+        );
+
+        let perms = load_permissions_inner(None, &session_trusted(dir.path()));
+
+        assert_eq!(permission_scopes(&perms, Effect::Allow), [ALLOW_SCOPE]);
+    }
+
+    const ALLOW_SCOPE: &str = "cargo *";
+    const OLD_SCOPE: &str = "git push *";
+    const NEW_SCOPE: &str = "npm *";
+    const STALE_SCOPE: &str = "curl *";
+    const DEFAULT_DENY: &str = "deny";
+    const DEFAULT_PROMPT: &str = "prompt";
+
+    /// The safety invariant: whatever a repository wrote down as `deny` in the
+    /// old directory keeps applying after it grows a new one, at every trust
+    /// level. Only adding is allowed to ease off.
+    #[test_case(true ; "trusted")]
+    #[test_case(false ; "untrusted")]
+    fn a_deny_in_the_old_dir_survives_a_new_dir(trusted: bool) {
+        let dir = TempDir::new().unwrap();
+        write_project_permissions_in(
+            dir.path(),
+            LEGACY_PROJECT_DIR,
+            &format!("[bash]\ndeny = [\"{OLD_SCOPE}\"]\nallow = [\"{STALE_SCOPE}\"]\n"),
+        );
+        write_project_permissions_in(
+            dir.path(),
+            PROJECT_DIR,
+            &format!("[bash]\nallow = [\"{NEW_SCOPE}\"]\n"),
+        );
+
+        let project = ProjectConfig::discover(dir.path()).with_trust(trusted);
+        let perms = load_permissions_inner(None, &project);
+
+        assert!(permission_scopes(&perms, Effect::Deny).contains(&OLD_SCOPE));
+        assert_eq!(
+            permission_scopes(&perms, Effect::Allow).contains(&NEW_SCOPE),
+            trusted
+        );
+        assert_eq!(
+            permission_scopes(&perms, Effect::Allow).contains(&STALE_SCOPE),
+            trusted
+        );
+    }
+
+    /// `deny = true` in the old directory covers every scope, so a narrower
+    /// list in the new one must not talk it down.
+    #[test]
+    fn a_legacy_deny_all_is_not_narrowed_by_the_new_dir() {
+        let dir = TempDir::new().unwrap();
+        write_project_permissions_in(dir.path(), LEGACY_PROJECT_DIR, "[bash]\ndeny = true\n");
+        write_project_permissions_in(
+            dir.path(),
+            PROJECT_DIR,
+            &format!("[bash]\ndeny = [\"{NEW_SCOPE}\"]\n"),
+        );
+
+        let perms = load_permissions_inner(None, &session_trusted(dir.path()));
+
+        assert!(
+            perms
+                .rules
+                .iter()
+                .any(|r| r.effect == Effect::Deny && r.scope.is_none()),
+            "the legacy deny-all survives: {:?}",
+            perms.rules
+        );
+    }
+
+    /// The old file is declared first, so the new one's answer for the same
+    /// tool replaces it rather than being appended after a weaker one.
+    #[test]
+    fn a_tool_default_in_the_new_dir_wins() {
+        let dir = TempDir::new().unwrap();
+        for (project_dir, default) in [
+            (LEGACY_PROJECT_DIR, DEFAULT_DENY),
+            (PROJECT_DIR, DEFAULT_PROMPT),
+        ] {
+            write_project_permissions_in(
+                dir.path(),
+                project_dir,
+                &format!("[bash]\ndefault = \"{default}\"\n"),
+            );
+        }
+
+        let perms = load_permissions_inner(None, &session_trusted(dir.path()));
+
+        assert_eq!(
+            perms.tool_defaults.get(&ToolKey::native("bash")),
+            Some(&DefaultEffect::Prompt)
+        );
+    }
+
     #[test]
     fn project_default_allow_ignored() {
         let dir = TempDir::new().unwrap();
@@ -4516,6 +4712,25 @@ mod tests {
     // its own process. Under plain `cargo test` these tests share one process
     // with every other test and the invariant is gone, so the unique variable
     // names below help but do not make it safe.
+
+    const RENAMED_VALUE: &str = "from-new";
+
+    #[test_case(PROVIDER_ENV, true ; "the_new_name_is_read_as_written")]
+    #[test_case(LEGACY_PROVIDER_ENV, true ; "the_old_name_reads_the_new_one")]
+    #[test_case("MAKI_INSTALL_DIR", false ; "any_other_name_is_not_translated")]
+    fn expand_env_reads_its_own_names_under_both_prefixes(var: &str, renamed: bool) {
+        let get = |name: &str| (name == PROVIDER_ENV).then(|| RENAMED_VALUE.to_string());
+        let value = format!("${{{var}}}");
+
+        assert_eq!(
+            expand_env_with(&value, |name| get(renamed_env(name).unwrap_or(name))),
+            if renamed {
+                Ok(RENAMED_VALUE.to_string())
+            } else {
+                Err(var.to_string())
+            }
+        );
+    }
 
     #[test]
     fn expand_env_literal_text_passes_through() {

@@ -358,7 +358,7 @@ mod tests {
     /// types rather than a hand-set field. `{id}` stands in for the stored id,
     /// which the parameterized cases cannot spell in an attribute.
     fn cli(args: &[&str], stored: MakiId) -> Cli {
-        let owned: Vec<String> = std::iter::once("maki".to_owned())
+        let owned: Vec<String> = std::iter::once("llamaki".to_owned())
             .chain(
                 args.iter()
                     .map(|a| a.replace(ID_PLACEHOLDER, &stored.to_string())),
@@ -486,7 +486,7 @@ mod tests {
 
     /// Both ways of copying write the new session before the run starts, so
     /// every consumer reads one file: the tab the TUI opens, the transcript a
-    /// headless turn writes back to, and the entry `maki session list` shows
+    /// headless turn writes back to, and the entry `llamaki session list` shows
     /// even when the run dies in its first turn.
     #[test_case(&["-r", ID_PLACEHOLDER, "--fork-session"] ; "a fork")]
     #[test_case(&["-r", ID_PLACEHOLDER, "--session-id", UNUSED_SESSION_ID] ; "a redirected write target")]

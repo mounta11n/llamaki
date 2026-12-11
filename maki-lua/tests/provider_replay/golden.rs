@@ -55,7 +55,8 @@ use super::load_bundled_with_opts;
 
 const GOLDEN_DIR: &str = "tests/goldens";
 const GOLDEN_EXTENSION: &str = "json";
-const CASE_ENV: &str = "MAKI_REPLAY_GOLDEN";
+const CASE_ENV: &str = "LLAMAKI_REPLAY_GOLDEN";
+const LEGACY_CASE_ENV: &str = "MAKI_REPLAY_GOLDEN";
 const CHILD_TEST: &str = "replay_one_golden";
 const CHILD_PASSED: &str = "1 passed";
 const UPDATE_ENV: &str = "UPDATE_GOLDENS";
@@ -227,7 +228,8 @@ fn every_golden_replays() {
 #[test]
 #[ignore = "spawned once per golden by every_golden_replays"]
 fn replay_one_golden() {
-    replay(Path::new(&env::var_os(CASE_ENV).expect(NO_CASE)));
+    let case = env::var_os(CASE_ENV).or_else(|| env::var_os(LEGACY_CASE_ENV));
+    replay(Path::new(&case.expect(NO_CASE)));
 }
 
 fn goldens() -> Vec<PathBuf> {

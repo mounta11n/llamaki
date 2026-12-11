@@ -735,9 +735,10 @@ fn truncate_oldest_round(messages: &mut Vec<Message>) {
 }
 
 pub(super) fn auto_compact_enabled() -> bool {
-    env::var("MAKI_DISABLE_AUTOCOMPACT")
-        .map(|v| v != "1" && v != "true")
-        .unwrap_or(true)
+    ["LLAMAKI_DISABLE_AUTOCOMPACT", "MAKI_DISABLE_AUTOCOMPACT"]
+        .into_iter()
+        .find_map(|name| env::var(name).ok())
+        .is_none_or(|value| value != "1" && value != "true")
 }
 
 #[cfg(test)]

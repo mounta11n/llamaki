@@ -132,7 +132,7 @@ impl App {
             }
             EXIT_COMMAND => self.quit(),
             "/reload" => self.reload(cmd.bang),
-            // Typing `/trust` is the consent, exactly like `maki trust add
+            // Typing `/trust` is the consent, exactly like `llamaki trust add
             // --yes`, so there is no second question to ask here.
             "/trust" => self.trust_folder(),
             name @ ("/packupdate" | "/packdel") => {

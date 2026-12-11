@@ -1,4 +1,4 @@
-//! Non-interactive (headless) mode: `maki "prompt" --print`.
+//! Non-interactive (headless) mode: `llamaki "prompt" --print`.
 //!
 //! Wire format intentionally matches Claude Code so existing scripts work
 //! unchanged. Keep `PrintResult` fields a strict subset of theirs. `StreamJson`
@@ -389,7 +389,7 @@ pub async fn run(params: PrintParams) -> Result<Interrupt> {
             cwd: cwd.clone(),
             model: model.spec(),
         },
-        // `maki -p` sends its one prompt in build mode and never switches.
+        // `llamaki -p` sends its one prompt in build mode and never switches.
         || MODE_BUILD,
     );
 

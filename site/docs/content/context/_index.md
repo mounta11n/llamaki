@@ -7,7 +7,7 @@ group = "Concepts"
 
 # Context
 
-Everything the model knows about your project passes through one context window, and every token in it costs money and attention. This page covers what Maki puts there, when, and where you should put things so they land well.
+Everything the model knows about your project passes through one context window, and every token in it costs money and attention. This page covers what Llamaki puts there, when, and where you should put things so they land well.
 
 ## What loads when
 
@@ -21,36 +21,36 @@ memory tag names                     subdir rules    first read there
 skill names + descriptions           MCP tool defs   tool_search
 ```
 
-The left column is the fixed overhead of every single request, so Maki keeps it small on purpose: a skill contributes one description line, memories one list of tags, a big MCP server one search tool. The bodies stay on disk until the agent asks.
+The left column is the fixed overhead of every single request, so Llamaki keeps it small on purpose: a skill contributes one description line, memories one list of tags, a big MCP server one search tool. The bodies stay on disk until the agent asks.
 
 ## One prompt per session
 
-Maki builds the system prompt and tool definitions once per session and sends the same bytes on every request. Providers cache by prefix, so an edit near the front makes the next request pay for the whole conversation again. On Claude models it also drops earlier thinking.
+Llamaki builds the system prompt and tool definitions once per session and sends the same bytes on every request. Providers cache by prefix, so an edit near the front makes the next request pay for the whole conversation again. On Claude models it also drops earlier thinking.
 
-When something changes mid-session (the date, the model, plan mode, the directory after `/cd`, a new memory tag), Maki appends a short update before your next message.
+When something changes mid-session (the date, the model, plan mode, the directory after `/cd`, a new memory tag), Llamaki appends a short update before your next message.
 
-A fresh prompt is built only on compaction, or for a change an update cannot carry: different tools (`/reload`, `/workflow`, a model with other capabilities) or a resume with different [`--system-prompt` or `--append-system-prompt`](/docs/cli/#shared-flags-detail) text. Such a change starts the cache over, and Maki tells you when it happens.
+A fresh prompt is built only on compaction, or for a change an update cannot carry: different tools (`/reload`, `/workflow`, a model with other capabilities) or a resume with different [`--system-prompt` or `--append-system-prompt`](/docs/cli/#shared-flags-detail) text. Such a change starts the cache over, and Llamaki tells you when it happens.
 
-Claude binds each thinking block to the prompt it was written under. Accounts that enforce this reject a request whose prompt moved under earlier thinking. When that happens Maki drops all earlier thinking once, tells you, and the session goes on. Later thinking is bound to the new prompt.
+Claude binds each thinking block to the prompt it was written under. Accounts that enforce this reject a request whose prompt moved under earlier thinking. When that happens Llamaki drops all earlier thinking once, tells you, and the session goes on. Later thinking is bound to the new prompt.
 
-A resumed session keeps its prompt across Maki upgrades, as long as the upgrade left the tools alone. Run `/compact` to pick up the new default.
+A resumed session keeps its prompt across Llamaki upgrades, as long as the upgrade left the tools alone. Run `/compact` to pick up the new default.
 
-A request carries at most 100 images. Past that, Maki replaces the oldest 25 with a note at once, so the cache breaks once per 25 images rather than on every one.
+A request carries at most 100 images. Past that, Llamaki replaces the oldest 25 with a note at once, so the cache breaks once per 25 images rather than on every one.
 
 ## Plugin prompt overrides
 
 Plugins can replace a named prompt section or a complete template with
-[`maki.api.set_prompt`](/docs/lua-api/#maki-api-set_prompt). Maki keeps its
+[`llamaki.api.set_prompt`](/docs/lua-api/#maki-api-set_prompt). Llamaki keeps its
 coding defaults when no plugin replaces them.
 
 ```lua
-maki.api.set_prompt({
+llamaki.api.set_prompt({
     prompt = "system",
     slot = "conventions",
     content = "State uncertainty and cite the evidence you used.",
 })
 
-maki.api.set_prompt({
+llamaki.api.set_prompt({
     prompt = "system",
     content = "You help analyse information.\n{{tool_usage}}\n{{instructions}}",
 })
@@ -101,7 +101,7 @@ keep permission rules in their existing configuration.
 
 ## Instruction files
 
-At session start Maki walks from the project git root down to the working directory (no `.git` root, only the cwd). In each directory it loads **one** project instruction file, first match wins:
+At session start Llamaki walks from the project git root down to the working directory (no `.git` root, only the cwd). In each directory it loads **one** project instruction file, first match wins:
 
 | Order | File |
 |------|------|
@@ -116,26 +116,26 @@ At session start Maki walks from the project git root down to the working direct
 | 9 | `GEMINI.md` |
 | 10 | `CODING_AGENT.md` |
 
-After the match it always loads `AGENTS.local.md` from the same directory if present: that one is yours, keep it gitignored. Closer directories win on conflicts. Finally one global `~/.config/maki/AGENTS.md` for preferences that follow you across projects.
+After the match it always loads `AGENTS.local.md` from the same directory if present: that one is yours, keep it gitignored. Closer directories win on conflicts. Finally one global `~/.config/llamaki/AGENTS.md` for preferences that follow you across projects.
 
 ```
 ~/repo/AGENTS.md           loaded (root)
 ~/repo/AGENTS.local.md     loaded (yours, gitignored)
 ~/repo/api/CLAUDE.md       loaded when cwd is ~/repo/api, wins over root
 ~/repo/web/AGENTS.md       not loaded yet...
-~/.config/maki/AGENTS.md   loaded (global)
+~/.config/llamaki/AGENTS.md   loaded (global)
 ```
 
-That `web/AGENTS.md` is not dead weight. The first time the agent `read`s a file under a subdirectory whose instruction file was never loaded, Maki pulls it in. Monorepo rules live next to the code they govern and cost nothing until someone works there.
+That `web/AGENTS.md` is not dead weight. The first time the agent `read`s a file under a subdirectory whose instruction file was never loaded, Llamaki pulls it in. Monorepo rules live next to the code they govern and cost nothing until someone works there.
 
 Put coding conventions, repo quirks, and off-limits directories in these files. Keep them short; the next section explains why.
 
 ### Your own file list
 
-The table above is the default. `instructions.files` in the global `~/.config/maki/init.lua` replaces it, and `instructions.overrides` narrows it per checkout. Both are personal settings, so a project `init.lua` cannot set them:
+The table above is the default. `instructions.files` in the global `~/.config/llamaki/init.lua` replaces it, and `instructions.overrides` narrows it per checkout. Both are personal settings, so a project `init.lua` cannot set them:
 
 ```lua
-maki.setup({
+llamaki.setup({
     -- Only load CLAUDE.md, wherever it exists:
     instructions = {
         files = { "CLAUDE.md" },
@@ -188,7 +188,7 @@ The inserted path is plain text in your message. Nothing is attached or read unt
 The popup is on by default. To turn it off, set this in `init.lua`:
 
 ```lua
-maki.setup({
+llamaki.setup({
   plugins = {
     completion = { enabled = false },
   },
@@ -201,29 +201,29 @@ Plugins can add their own entries to the popup, such as issues after `#` or peop
 
 ## When the window fills
 
-Long sessions eventually approach the model's context limit. Maki reserves a slice of the window (`agent.compaction_buffer`, default 20%) and before running out it summarizes the older turns and continues from the summary. `/compact` triggers it early, `/compact keep the repro steps` steers that one summary, `/usage` shows where the tokens went, and `agent.compaction_instructions` steers every summary. The [compaction tier](/docs/providers/) model writes the summary when one is set. If the summary comes back empty twice, the session stays as it was.
+Long sessions eventually approach the model's context limit. Llamaki reserves a slice of the window (`agent.compaction_buffer`, default 20%) and before running out it summarizes the older turns and continues from the summary. `/compact` triggers it early, `/compact keep the repro steps` steers that one summary, `/usage` shows where the tokens went, and `agent.compaction_instructions` steers every summary. The [compaction tier](/docs/providers/) model writes the summary when one is set. If the summary comes back empty twice, the session stays as it was.
 
-Compaction replaces the older turns in the session's on-disk log with the summary. The dropped turns are not lost: before the rewrite, Maki parks the previous log at `sessions/archive/<session-id>/<n>.jsonl` in the [state directory](/docs/configuration/#directory-layout). It holds the dropped turns with their subagent transcripts and tool output, which the live session no longer keeps. Archives stay until you delete the session. The highest number is the newest.
+Compaction replaces the older turns in the session's on-disk log with the summary. The dropped turns are not lost: before the rewrite, Llamaki parks the previous log at `sessions/archive/<session-id>/<n>.jsonl` in the [state directory](/docs/configuration/#directory-layout). It holds the dropped turns with their subagent transcripts and tool output, which the live session no longer keeps. Archives stay until you delete the session. The highest number is the newest.
 
-An archive is a complete session file, so `jq` or an editor reads it as it is. To open one in Maki you have to put it back in place of the live log, which drops the session's current state, so move that out of the way first:
+An archive is a complete session file, so `jq` or an editor reads it as it is. To open one in Llamaki you have to put it back in place of the live log, which drops the session's current state, so move that out of the way first:
 
 ```sh
-cd ~/.local/state/maki/sessions
+cd ~/.local/state/llamaki/sessions
 mv <session-id>.jsonl <session-id>.jsonl.bak
 cp archive/<session-id>/<n>.jsonl <session-id>.jsonl
-maki -r <session-id>
+llamaki -r <session-id>
 ```
 
-`MAKI_DISABLE_AUTOCOMPACT=1` turns off the automatic compaction. A manual `/compact` still compacts.
+`LLAMAKI_DISABLE_AUTOCOMPACT=1` turns off the automatic compaction. A manual `/compact` still compacts.
 
-A plugin can let the model compact on its own. [`maki.session.request_compact`](/docs/lua-api/#maki-session-request_compact) queues the same compaction as `/compact`, with optional guidance text, so a plugin can wrap it in a `compact` tool. When the model calls that tool, Maki compacts before the next request and the run continues from the summary.
+A plugin can let the model compact on its own. [`maki.session.request_compact`](/docs/lua-api/#maki-session-request_compact) queues the same compaction as `/compact`, with optional guidance text, so a plugin can wrap it in a `compact` tool. When the model calls that tool, Llamaki compacts before the next request and the run continues from the summary.
 
 ## Background tasks
 
 The [`task`](/docs/tools/#task) tool has a `background` input. To make every task wait for its subagent, turn it off:
 
 ```lua
-maki.setup({
+llamaki.setup({
     plugins = {
         task = { allow_background = false },
     },

@@ -7,7 +7,8 @@
 //! Detection follows neovim: first the environment, then terminfo caps,
 //! and as a last resort a DECRQSS probe of the live terminal. The probe is
 //! what saves us over SSH, where env vars are often stripped.
-//! `MAKI_TRUECOLOR=1` or `=0` overrides everything.
+//! `LLAMAKI_TRUECOLOR=1` or `=0` (or the older `MAKI_TRUECOLOR`) overrides
+//! everything.
 
 use std::sync::LazyLock;
 
@@ -16,6 +17,8 @@ use ratatui::style::Color;
 
 #[cfg(any(unix, test))]
 use crate::tty_probe::find;
+
+const TRUECOLOR_ENVS: [&str; 2] = ["LLAMAKI_TRUECOLOR", "MAKI_TRUECOLOR"];
 
 const CUBE_STEPS: [u8; 6] = [0, 95, 135, 175, 215, 255];
 const TRUECOLOR_TERM_PROGRAMS: [&str; 7] = [
@@ -74,11 +77,13 @@ fn detect() -> bool {
 /// `Some` is a definite answer; `None` means the env does not say, so the
 /// caller moves on to terminfo and the live probe.
 fn truecolor_from_env(get: impl Fn(&str) -> Option<String>) -> Option<bool> {
-    match get("MAKI_TRUECOLOR").as_deref() {
-        Some("1" | "true") => return Some(true),
-        Some("0" | "false") => return Some(false),
-        Some(other) => tracing::warn!(value = other, "ignoring invalid MAKI_TRUECOLOR"),
-        None => {}
+    for name in TRUECOLOR_ENVS {
+        match get(name).as_deref() {
+            Some("1" | "true") => return Some(true),
+            Some("0" | "false") => return Some(false),
+            Some(other) => tracing::warn!(var = name, value = other, "ignoring invalid override"),
+            None => {}
+        }
     }
     let has =
         |var, needles: &[&str]| get(var).is_some_and(|v| needles.iter().any(|n| v.contains(n)));
@@ -189,7 +194,10 @@ mod tests {
         assert_eq!(downgrade(input), expected);
     }
 
-    #[test_case(&[("MAKI_TRUECOLOR", "1")], Some(true); "override_forces_truecolor")]
+    #[test_case(&[("LLAMAKI_TRUECOLOR", "1")], Some(true); "override_forces_truecolor")]
+    #[test_case(&[("MAKI_TRUECOLOR", "1")], Some(true); "the_old_name_still_works")]
+    #[test_case(&[("LLAMAKI_TRUECOLOR", "0"), ("MAKI_TRUECOLOR", "1")], Some(false); "the_new_name_wins")]
+    #[test_case(&[("LLAMAKI_TRUECOLOR", "off"), ("MAKI_TRUECOLOR", "1")], Some(true); "an_invalid_new_value_falls_through_to_the_old_one")]
     #[test_case(&[("MAKI_TRUECOLOR", "0"), ("COLORTERM", "truecolor")], Some(false); "override_forces_downgrade")]
     #[test_case(&[("MAKI_TRUECOLOR", "true")], Some(true); "override_word_true")]
     #[test_case(&[("MAKI_TRUECOLOR", "false"), ("COLORTERM", "truecolor")], Some(false); "override_word_false")]

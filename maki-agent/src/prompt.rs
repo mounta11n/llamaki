@@ -329,7 +329,7 @@ mod tests {
     #[test]
     fn empty_slots_emit_template_and_native_efficient_line() {
         let out = assemble(PromptId::System, &ResolvedPrompts::default(), "");
-        assert!(out.starts_with("You are Maki"));
+        assert!(out.starts_with("You are Llamaki"));
         assert!(
             !out.contains("{{"),
             "unfilled marker left in output:\n{out}"
@@ -526,7 +526,7 @@ mod tests {
     #[test]
     fn singleton_default_used_when_empty() {
         let out = assemble(PromptId::System, &ResolvedPrompts::default(), "");
-        assert!(out.starts_with("You are Maki"));
+        assert!(out.starts_with("You are Llamaki"));
     }
 
     #[test]
@@ -542,7 +542,7 @@ mod tests {
         );
         let out = assemble(PromptId::System, &s, "");
         assert!(out.contains("Custom identity"));
-        assert!(!out.contains("You are Maki"));
+        assert!(!out.contains("You are Llamaki"));
     }
 
     #[test]
@@ -567,7 +567,7 @@ mod tests {
         let out = assemble(PromptId::System, &s, "");
         assert!(out.contains("SECOND"));
         assert!(!out.contains("FIRST"));
-        assert!(!out.contains("You are Maki"));
+        assert!(!out.contains("You are Llamaki"));
     }
 
     #[test]

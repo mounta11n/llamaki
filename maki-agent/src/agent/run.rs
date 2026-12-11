@@ -1529,7 +1529,7 @@ mod tests {
     const CUSTOM_PLAN: &str = "Draft an analysis in {plan_path}.";
     const FIRST_IDENTITY: &str = "You are the first research assistant.";
     const LAST_IDENTITY: &str = "You are the last research assistant.";
-    const DEFAULT_IDENTITY_PREFIX: &str = "You are Maki, an interactive CLI coding agent.";
+    const DEFAULT_IDENTITY_PREFIX: &str = "You are Llamaki, an interactive CLI coding agent.";
     const ONE_GAUGE_MSG: &str =
         "TurnComplete, Done, and the compaction trigger must read one context gauge";
     const NOTICE_BODY: &str = "Background task find auth finished:\n\nok";

@@ -1,5 +1,5 @@
 {
-  description = "Maki - AI coding agent";
+  description = "Llamaki - AI coding agent";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -19,6 +19,7 @@
       lib = nixpkgs.lib;
       cargoToml = fromTOML (builtins.readFile ./Cargo.toml);
       packageName = cargoToml.package.name;
+      binaryName = "llamaki";
       version = cargoToml.workspace.package.version;
       systems = [
         "x86_64-linux"
@@ -65,7 +66,7 @@
           craneLib = mkCraneLib pkgs (toolchains: toolchains.minimal);
           src = mkWorkspaceSrc craneLib;
           commonArgs = {
-            pname = packageName;
+            pname = binaryName;
             inherit src version;
             CARGO_PROFILE = profile;
             doCheck = false;
@@ -88,8 +89,8 @@
             cargoArtifacts = craneLib.buildDepsOnly (
               commonArgs // { buildPhaseCargoCommand = "cargoWithProfile build --locked"; }
             );
-            cargoExtraArgs = "--package ${packageName}";
-            MAKI_DISABLE_UPDATE = "1";
+            cargoExtraArgs = "--package ${packageName} --bin ${binaryName}";
+            LLAMAKI_DISABLE_UPDATE = "1";
           }
         );
 

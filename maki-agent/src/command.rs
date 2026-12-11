@@ -9,7 +9,7 @@ use tracing::{debug, warn};
 use crate::McpPromptInfo;
 
 const COMMANDS_DIR: &str = "commands";
-const PROJECT_COMMAND_DIRS: &[&str] = &[".maki/commands", ".claude/commands"];
+const PROJECT_COMMAND_DIRS: &[&str] = &[".llamaki/commands", ".maki/commands", ".claude/commands"];
 const GLOBAL_THIRD_PARTY_COMMAND_DIRS: &[&str] = &[".claude/commands"];
 const ARGUMENTS_PLACEHOLDER: &str = "$ARGUMENTS";
 pub const APPENDED_ARGUMENTS_LABEL: &str = "ARGUMENTS:";
@@ -474,6 +474,27 @@ mod tests {
         assert_eq!(overlap.len(), 1);
         assert_eq!(overlap[0].description, "Project version");
         assert_eq!(overlap[0].scope, CommandScope::Project);
+    }
+
+    /// The ancestors are walked closest first, and both directories are
+    /// scanned in one pass there, so the last one listed wins a name.
+    #[test_case(&[(".maki/commands", "legacy")], "legacy" ; "only_the_old_dir")]
+    #[test_case(&[(".llamaki/commands", "migrated")], "migrated" ; "only_the_new_dir")]
+    #[test_case(
+        &[(".llamaki/commands", "migrated"), (".maki/commands", "legacy")],
+        "legacy" ; "the_old_dir_wins_in_one_folder"
+    )]
+    fn discover_reads_both_project_dirs(dirs: &[(&str, &str)], expected: &str) {
+        let dir = TempDir::new().unwrap();
+        for (cmd_dir, content) in dirs {
+            let path = dir.path().join(cmd_dir);
+            fs::create_dir_all(&path).unwrap();
+            fs::write(path.join("same.md"), content).unwrap();
+        }
+
+        let commands = discover_commands_inner(dir.path(), None, None);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(commands[0].content, expected);
     }
 
     #[test]

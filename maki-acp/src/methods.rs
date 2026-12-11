@@ -27,7 +27,7 @@ pub fn initialize_response() -> InitializeResponse {
                 ),
         )
         .auth_methods(vec![])
-        .agent_info(Implementation::new("maki", VERSION))
+        .agent_info(Implementation::new("llamaki", VERSION))
 }
 
 pub fn mode_state(current: &str) -> SessionModeState {

@@ -8,7 +8,7 @@ use maki_storage::trusted_folders::{CanonicalFolder, TrustDecision, TrustedFolde
 use strum::VariantArray;
 use tracing::{info, warn};
 
-use crate::{PROJECT_DIR, TrustConfig};
+use crate::{LEGACY_PROJECT_DIR, PROJECT_DIR, TrustConfig};
 
 const SKIPPED: &str = "shared project config was skipped for this process";
 const TRUST_NOT_SAVED: &str =
@@ -134,7 +134,29 @@ impl ProjectConfig {
     /// at any trust level so a repository can narrow the agent inside it, and
     /// [`crate::load_permissions`] is the only place that exception belongs.
     pub(crate) fn project_file(&self, file: GatedFile) -> PathBuf {
-        self.config_root.join(PROJECT_DIR).join(file.file_name())
+        self.project_file_in(PROJECT_DIR, file)
+    }
+
+    /// The same file under the directory the rename left behind. Not a
+    /// fallback for a newer setting, the other half of a dual read: a
+    /// repository that still says deny in `.maki/` keeps saying it.
+    pub fn legacy_project_file(&self, file: GatedFile) -> PathBuf {
+        self.project_file_in(LEGACY_PROJECT_DIR, file)
+    }
+
+    fn project_file_in(&self, dir: &str, file: GatedFile) -> PathBuf {
+        self.config_root.join(dir).join(file.file_name())
+    }
+
+    /// `.llamaki/` has precedence, so a repository that shipped a `.llamaki/`
+    /// is migrated rather than shadowed by the folder it renamed away from.
+    pub fn gated_path_with_legacy(&self, file: GatedFile) -> Option<PathBuf> {
+        if !self.trusted {
+            return None;
+        }
+        Some(self.project_file(file))
+            .filter(|path| path.exists())
+            .or_else(|| Some(self.legacy_project_file(file)))
     }
 
     pub(crate) fn with_trust(mut self, trusted: bool) -> Self {
@@ -585,10 +607,14 @@ pub fn confirm_trust(
 /// answer covers.
 pub fn gated_files(config_root: &Path) -> Vec<GatedFile> {
     let project_dir = config_root.join(PROJECT_DIR);
+    let legacy_dir = config_root.join(LEGACY_PROJECT_DIR);
     GatedFile::ALL
         .iter()
         .copied()
-        .filter(|file| project_dir.join(file.file_name()).exists())
+        .filter(|file| {
+            let name = file.file_name();
+            project_dir.join(name).exists() || legacy_dir.join(name).exists()
+        })
         .collect()
 }
 
@@ -655,12 +681,14 @@ mod tests {
     const INIT_SOURCE: &str = "return {}";
     const MCP_SOURCE: &str = "[servers]\n";
     const PERMISSIONS_SOURCE: &str = "[bash]\n";
-    const INIT_FILE: &str = ".maki/init.lua";
-    const MCP_FILE: &str = ".maki/mcp.toml";
-    const CONFIG_FILE: &str = ".maki/config.toml";
-    const PERMISSIONS_FILE: &str = ".maki/permissions.toml";
+    const INIT_FILE: &str = ".llamaki/init.lua";
+    const MCP_FILE: &str = ".llamaki/mcp.toml";
+    const CONFIG_FILE: &str = ".llamaki/config.toml";
+    const PERMISSIONS_FILE: &str = ".llamaki/permissions.toml";
     const INIT_NAME: &str = "init.lua";
     const PERMISSIONS_NAME: &str = "permissions.toml";
+    const MCP_NAME: &str = "mcp.toml";
+    const ENV_NAME: &str = ".env";
     const DECLINE: &[u8] = b"n\n";
     /// A run with no question to answer; whatever is passed is never reached.
     const ANSWER_UNUSED: Option<TrustAnswer> = None;
@@ -1366,6 +1394,52 @@ mod tests {
         let again = answer_question(&storage, project_at(project.path()), ANSWER_UNUSED);
         assert!(again.config.is_trusted());
         assert!(again.asked.is_none(), "the widened answer must stick");
+    }
+
+    #[test_case(PROJECT_DIR, &[GatedFile::Env] ; "only_the_new_dir")]
+    #[test_case(LEGACY_PROJECT_DIR, &[GatedFile::Env] ; "only_the_old_dir")]
+    fn a_folder_ships_the_gated_file_it_put_in_either_dir(
+        project_dir: &str,
+        expected: &[GatedFile],
+    ) {
+        let project = tempfile::tempdir().unwrap();
+        fs::create_dir(project.path().join(project_dir)).unwrap();
+        fs::write(project.path().join(project_dir).join(ENV_NAME), "").unwrap();
+
+        assert_eq!(gated_files(project.path()), expected);
+    }
+
+    /// A repository moving to the new directory must not lose the files it
+    /// has not moved yet: both are loaded, so a yes the user gave for `.maki/`
+    /// still covers what the next start reads.
+    #[test]
+    fn a_fresh_directory_does_not_hide_what_the_old_one_still_ships() {
+        let (_state, project, _storage) = setup();
+        let legacy = project.path().join(LEGACY_PROJECT_DIR);
+        fs::create_dir(&legacy).unwrap();
+        fs::write(legacy.join(MCP_NAME), MCP_SOURCE).unwrap();
+
+        assert_eq!(
+            gated_files(project.path()),
+            [GatedFile::InitLua, GatedFile::Mcp]
+        );
+    }
+
+    /// `.llamaki/` wins where both directories hold the same file, so a
+    /// half-finished migration runs the new file and not the one it replaced.
+    #[test_case(true ; "trusted")]
+    #[test_case(false ; "declined")]
+    fn the_new_dir_wins_where_both_hold_the_same_file(trusted: bool) {
+        let (_state, project, _storage) = setup();
+        let legacy = project.path().join(LEGACY_PROJECT_DIR);
+        fs::create_dir(&legacy).unwrap();
+        fs::write(legacy.join(INIT_NAME), INIT_SOURCE).unwrap();
+        let config = project_at(project.path()).with_trust(trusted);
+
+        assert_eq!(
+            config.gated_path_with_legacy(GatedFile::InitLua),
+            trusted.then(|| config.config_root().join(INIT_FILE))
+        );
     }
 
     /// Maki writes `.maki/permissions.toml` itself the first time somebody

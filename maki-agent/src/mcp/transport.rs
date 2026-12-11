@@ -47,7 +47,7 @@ use super::error::McpError;
 use super::oauth;
 use crate::ChildGuard;
 
-pub(super) const CLIENT_NAME: &str = "maki";
+pub(super) const CLIENT_NAME: &str = "llamaki";
 const TOOL_ERROR_CODE: i64 = -1;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;

@@ -8,7 +8,8 @@ use crate::StateDir;
 use crate::id::MakiId;
 
 const FALLBACK_DIR: &str = ".maki";
-const APP_NAME: &str = "maki";
+const APP_NAME: &str = "llamaki";
+const LEGACY_APP_NAME: &str = "maki";
 const PROJECTS_DIR: &str = "projects";
 const TASK_LOGS_DIR: &str = "tasks";
 pub(crate) const GIT_MARKER: &str = ".git";
@@ -208,29 +209,94 @@ fn strip_windows_extended_prefix(canon: &Path) -> PathBuf {
     canon.to_path_buf()
 }
 
+/// A base strategy with its directories filled in, so the layout rules are
+/// testable without reading the machine's XDG variables.
+#[cfg(test)]
+struct Resolved {
+    home: PathBuf,
+    data: PathBuf,
+    state: Option<PathBuf>,
+}
+
+#[cfg(test)]
+impl BaseStrategy for Resolved {
+    fn home_dir(&self) -> &Path {
+        &self.home
+    }
+
+    fn config_dir(&self) -> PathBuf {
+        PathBuf::new()
+    }
+
+    fn data_dir(&self) -> PathBuf {
+        self.data.clone()
+    }
+
+    fn cache_dir(&self) -> PathBuf {
+        PathBuf::new()
+    }
+
+    fn state_dir(&self) -> Option<PathBuf> {
+        self.state.clone()
+    }
+
+    fn runtime_dir(&self) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// The rename, per base directory: a `llamaki` directory that exists wins, an
+/// existing `maki` one keeps being used, and only a base with neither starts
+/// on the new name. An existing tree keeps being read and written, so no
+/// session, auth key or log is abandoned, and nothing moves automatically;
+/// migrating is the user's call.
+fn app_dir(base: &Path) -> PathBuf {
+    let current = base.join(APP_NAME);
+    let legacy = base.join(LEGACY_APP_NAME);
+    if legacy.is_dir() && !current.is_dir() {
+        legacy
+    } else {
+        current
+    }
+}
+
+/// `state/` and its sibling `logs/` follow one name, from whichever of them
+/// already exists, so a `maki` install never ends up logging into `llamaki/`
+/// while its sessions stay under `maki/`. With neither directory there the
+/// data tree decides, which keeps the whole install on one name.
 fn state_logs(s: &impl BaseStrategy, fallback: &Path) -> (PathBuf, PathBuf) {
-    let state_base = s.state_dir();
-    let state = state_base
-        .as_ref()
-        .map(|d| d.join(APP_NAME))
-        .unwrap_or_else(|| fallback.to_path_buf());
-    let logs = state_base
-        .as_ref()
-        .and_then(|d| d.parent().map(|p| p.join("logs").join(APP_NAME)))
-        .unwrap_or_else(|| fallback.to_path_buf());
-    (state, logs)
+    let Some(state_base) = s.state_dir() else {
+        return (fallback.to_path_buf(), fallback.to_path_buf());
+    };
+    let logs_base = state_base.parent().map(|p| p.join("logs"));
+    let existing = |base: &PathBuf| {
+        [APP_NAME, LEGACY_APP_NAME]
+            .into_iter()
+            .map(|name| base.join(name))
+            .find(|dir| dir.is_dir())
+    };
+    let name = [Some(state_base.clone()), logs_base.clone()]
+        .into_iter()
+        .flatten()
+        .find_map(|base| existing(&base))
+        .unwrap_or_else(|| app_dir(&s.data_dir()));
+    let dir = name.file_name().unwrap_or_default();
+    (
+        state_base.join(dir),
+        logs_base.map_or_else(|| fallback.to_path_buf(), |base| base.join(dir)),
+    )
 }
 
 fn resolve() -> Option<Paths> {
     let s = etcetera::choose_base_strategy().ok()?;
-    let data = s.data_dir().join(APP_NAME);
+    let data = app_dir(&s.data_dir());
     let (state, logs) = state_logs(&s, &data);
     Some(Paths {
-        config: s.config_dir().join(APP_NAME),
+        config: app_dir(&s.config_dir()),
         data,
         state,
         logs,
-        cache: s.cache_dir().join(APP_NAME),
+        cache: app_dir(&s.cache_dir()),
     })
 }
 
@@ -324,6 +390,7 @@ pub fn find_config_path(name: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    use etcetera::base_strategy::Xdg;
     use test_case::test_case;
 
     use super::*;
@@ -331,6 +398,93 @@ mod tests {
     const KEYED_FILE: &str = "f.rs";
     const SUBDIR: &str = "sub";
     const STATE_SUBDIR: &str = "state";
+
+    #[test_case(false, false, APP_NAME ; "nothing_exists_takes_the_new_name")]
+    #[test_case(true, false, APP_NAME ; "a_new_dir_wins")]
+    #[test_case(false, true, LEGACY_APP_NAME ; "only_a_legacy_dir_is_kept_in_use")]
+    #[test_case(true, true, APP_NAME ; "both_existing_means_the_new_dir_wins")]
+    fn app_dir_picks_an_existing_directory_over_a_bare_name(
+        current: bool,
+        legacy: bool,
+        expected: &str,
+    ) {
+        let tmp = tempfile::TempDir::new().unwrap();
+        for (exists, name) in [(current, APP_NAME), (legacy, LEGACY_APP_NAME)] {
+            if exists {
+                fs::create_dir(tmp.path().join(name)).unwrap();
+            }
+        }
+
+        assert_eq!(app_dir(tmp.path()), tmp.path().join(expected));
+    }
+
+    #[test]
+    fn a_file_is_not_a_directory_to_keep_using() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        fs::write(tmp.path().join(LEGACY_APP_NAME), "not a dir").unwrap();
+
+        assert_eq!(app_dir(tmp.path()), tmp.path().join(APP_NAME));
+    }
+
+    #[test]
+    fn state_and_logs_start_on_the_new_name_when_nothing_exists() {
+        let s = Xdg::new().unwrap();
+        let state_base = s.state_dir().unwrap();
+
+        assert_eq!(
+            state_logs(&s, Path::new("fallback")),
+            (
+                state_base.join(APP_NAME),
+                state_base.parent().unwrap().join("logs").join(APP_NAME)
+            )
+        );
+    }
+
+    /// What exists under one base: neither name, `maki` only, or both.
+    const NONE: [bool; 2] = [false, false];
+    const LEGACY: [bool; 2] = [false, true];
+    const BOTH: [bool; 2] = [true, true];
+
+    #[test_case(NONE, NONE, NONE, APP_NAME ; "nothing_exists_starts_on_the_new_name")]
+    #[test_case(LEGACY, NONE, NONE, LEGACY_APP_NAME ; "only_a_legacy_state_dir")]
+    #[test_case(NONE, LEGACY, NONE, LEGACY_APP_NAME ; "only_a_legacy_logs_dir")]
+    #[test_case(LEGACY, LEGACY, NONE, LEGACY_APP_NAME ; "a_legacy_install_keeps_its_name")]
+    #[test_case(NONE, NONE, BOTH, APP_NAME ; "an_empty_state_tree_follows_the_data_dir")]
+    #[test_case(BOTH, NONE, NONE, APP_NAME ; "a_new_name_in_the_state_tree_wins")]
+    #[test_case(BOTH, BOTH, BOTH, APP_NAME ; "both_names_existing_means_the_new_one")]
+    fn state_and_logs_share_one_name(
+        state: [bool; 2],
+        logs: [bool; 2],
+        data: [bool; 2],
+        expected: &str,
+    ) {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let state_base = tmp.path().join("state");
+        let logs_base = tmp.path().join("logs");
+        let data_base = tmp.path().join("data");
+        for (base, dirs) in [
+            (state_base.as_path(), state),
+            (logs_base.as_path(), logs),
+            (data_base.as_path(), data),
+        ] {
+            fs::create_dir_all(base).unwrap();
+            for (exists, name) in dirs.iter().zip([APP_NAME, LEGACY_APP_NAME]) {
+                if *exists {
+                    fs::create_dir(base.join(name)).unwrap();
+                }
+            }
+        }
+        let strategy = Resolved {
+            home: PathBuf::new(),
+            data: data_base,
+            state: Some(state_base.clone()),
+        };
+
+        assert_eq!(
+            state_logs(&strategy, Path::new("fallback")),
+            (state_base.join(expected), logs_base.join(expected))
+        );
+    }
 
     #[test_case(b"", 0xcbf29ce484222325 ; "empty")]
     #[test_case(b"a", 0xaf63dc4c8601ec8c ; "single_byte")]

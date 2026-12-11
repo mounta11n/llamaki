@@ -621,7 +621,7 @@ async fn release_session(srv: &mut Server, id: MakiId) -> Option<SessionClaim> {
 /// optional cwd filters by exact match against the stored cwd, like the
 /// CLI and TUI pickers: a path spelled differently (symlink, trailing
 /// slash) matches nothing. Without a cwd all stored sessions are
-/// listed, like `maki session list --global`. `cursor` is ignored; the
+/// listed, like `llamaki session list --global`. `cursor` is ignored; the
 /// response is a single page.
 async fn list_sessions(raw: &Value, storage: &StateDir) -> Result<AgentResponse, AcpError> {
     let req: ListSessionsRequest = parse_params(raw)?;
@@ -901,7 +901,7 @@ fn trusted_project_config(
     let mut decision = project::resolve(storage, cwd, mode);
     if let Some(pattern) = policy_grant(&decision.state, policy) {
         // ACP has no card, so policy is the only yes a cwd with no stored
-        // decision can get. Recorded like any other yes so `maki trust list`
+        // decision can get. Recorded like any other yes so `llamaki trust list`
         // shows what this server trusted on the client's behalf.
         info!(%pattern, cwd = %cwd.display(), "ACP folder trusted by trust.paths policy");
         decision = project::apply_answer(storage, decision, TrustAnswer::Trust);
@@ -1691,7 +1691,7 @@ mod tests {
 
     /// The container image's global `init.lua` is the only thing that can
     /// answer for an ACP run, and its answer has to reach the store: the next
-    /// start consults that alone, and `maki trust list` has to show it.
+    /// start consults that alone, and `llamaki trust list` has to show it.
     #[test_case(POLICY_MATCH_GLOB, true ; "a_matching_pattern_grants_without_asking")]
     #[test_case(POLICY_MISS_GLOB, false ; "a_non_matching_pattern_leaves_the_folder_untrusted")]
     fn policy_answers_a_session_cwd(pattern: &str, expected_trusted: bool) {

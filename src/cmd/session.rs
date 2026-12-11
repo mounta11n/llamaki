@@ -40,9 +40,9 @@ const NO_SESSIONS_HERE: &str = "No sessions found in this directory (try --globa
 const NEEDS_TTY: &str = "refusing to delete without a terminal to confirm on, pass --force";
 const CANCELLED: &str = "Cancelled";
 const STDIN_MARKER: &str = "-";
-const LIVE_SESSION_NOTICE: &str = "session is open in a running maki; exported as last saved";
+const LIVE_SESSION_NOTICE: &str = "session is open in a running llamaki; exported as last saved";
 const INVALID_TRANSCRIPT: &str = "invalid transcript";
-const CONTINUE_HINT: &str = "continue with: maki -r";
+const CONTINUE_HINT: &str = "continue with: llamaki -r";
 const NOT_FOUND: &str = "not found";
 
 pub fn list(global: bool, json: bool, storage: &StateDir) -> Result<()> {
@@ -81,7 +81,7 @@ pub fn delete(session_id: &str, force: bool, storage: &StateDir) -> Result<()> {
         println!("{CANCELLED}");
         return Ok(());
     }
-    // Refusing to delete a session another maki is writing beats unlinking the
+    // Refusing to delete a session another llamaki is writing beats unlinking the
     // file it keeps appending to.
     let claim = SessionClaim::acquire(id, storage).context("claim session")?;
     match AppSession::delete(&claim, storage) {
@@ -122,7 +122,7 @@ fn parse_id(session_id: &str) -> Result<MakiId> {
         .map_err(|e| eyre!("invalid session id {session_id:?}: {e}"))
 }
 
-/// Reads without a claim, so it also works for a session a running maki
+/// Reads without a claim, so it also works for a session a running llamaki
 /// holds, and without resolving the model, so it works for one this machine
 /// cannot run. The flag says whether that session is held right now.
 fn export_json(id: MakiId, storage: &StateDir) -> Result<(String, bool)> {
@@ -151,7 +151,7 @@ fn import_from(mut reader: impl Read, cwd: &str, storage: &StateDir) -> Result<M
     store_new(session, storage).context("store session")
 }
 
-/// A maki that already has the session open cannot notice the delete: it holds
+/// A llamaki that already has the session open cannot notice the delete: it holds
 /// an open handle, keeps appending to the unlinked file, and loses every turn
 /// after that. The `/sessions` picker asks twice for the same reason.
 fn confirm(id: MakiId) -> Result<bool> {

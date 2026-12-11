@@ -1,9 +1,10 @@
 //! Opt-in OpenTelemetry export for maki, on the official SDK.
 //!
-//! Off unless `MAKI_ENABLE_TELEMETRY` (or `telemetry.enabled`) says otherwise,
-//! and when it is off every call site costs one relaxed atomic load. When it
-//! is on, counters aggregate on the caller's thread and events go to the SDK's
-//! batch processor, which drops rather than blocks when its queue is full.
+//! Off unless `LLAMAKI_ENABLE_TELEMETRY`, the older `MAKI_ENABLE_TELEMETRY` (or
+//! `telemetry.enabled`) says otherwise, and when it is off every call site
+//! costs one relaxed atomic load. When it is on, counters aggregate on the
+//! caller's thread and events go to the SDK's batch processor, which drops
+//! rather than blocks when its queue is full.
 //! Exports run on the SDK's own threads.
 
 mod console;

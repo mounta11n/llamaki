@@ -12,6 +12,7 @@ local format_output = helpers.format_output
 local parse_output = helpers.parse_output
 
 local PROJECT_SKILL_DIRS = {
+  ".llamaki/skills",
   ".maki/skills",
   ".claude/skills",
   ".opencode/skills",

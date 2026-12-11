@@ -57,11 +57,15 @@ prerelease tags like `0.2.0-rc1` are ignored (parser fix is on the roadmap).
 ## Rename roadmap (maki → llamaki)
 
 1. Done: own version line, own update channel, tag/version check.
-2. Identity: binary `llamaki`, config/state dirs with migration from the maki
-   paths, `.llamaki/` project dir with `.maki/` dual-read, Lua alias
-   `maki = llamaki`, `LLAMAKI_*` env vars with `MAKI_*` fallback, splash/docs.
-   Provider identifiers (`originator=maki`, xAI client id) stay until checked
-   against the providers' auth expectations. Repo rename on GitHub is part of
-   this step.
+2. Done: identity. Binary `llamaki`, config/state dirs with legacy fallback
+   (existing maki dirs keep being used, nothing moves), `.llamaki/` with
+   `.maki/` dual-read and a deny-only-tightens permission merge, Lua global
+   under both names, `LLAMAKI_*` env with `MAKI_*` fallback, splash/docs/README.
+   Provider identifiers (`originator=maki`, xAI client id, Copilot editor
+   version, referers) and OTel metric/event names intentionally unchanged.
+   Still maki-flavored: `banner.png`, the static website (`site/index.html`,
+   plugin gallery), and the generated lua-api/`maki.d.luau` names (step 3).
 3. Crates: `maki-*` → `llamaki-*` in one scripted commit, no behavior change.
+   Includes the docgen/lua-api rename, so hand-written docs can then link to
+   `#llamaki-…` anchors (they point at `#maki-…` for now).
 4. Polish: verify `sha256sums.txt` in the installers, prerelease parsing.

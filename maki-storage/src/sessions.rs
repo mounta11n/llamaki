@@ -39,14 +39,14 @@ const LOG_FORMAT_VERSION: u32 = 3;
 const OLDEST_LOG_FORMAT_VERSION: u32 = 2;
 /// The refusal is all a user who rolled back across a format bump gets, so
 /// it says which way to go and which format it found.
-const NEWER_LOG_FORMAT: &str = "written by a newer maki, log format";
+const NEWER_LOG_FORMAT: &str = "written by a newer llamaki, log format";
 pub const SESSIONS_DIR: &str = "sessions";
 const CWD_INDEX_FILE: &str = "cwd_latest.json";
 const SCAN_CACHE_FILE: &str = "scan_cache.json";
 /// Printed on stderr when a transcript never reached disk. Nobody reads a
 /// `warn!` in a scripted run or a status bar that is about to close, and the
 /// next `-c` would quietly continue a session missing a turn.
-pub const SAVE_FAILED: &str = "maki: failed to save session ";
+pub const SAVE_FAILED: &str = "llamaki: failed to save session ";
 const DEFAULT_TITLE: &str = "New session";
 const MAX_TITLE_LEN: usize = 60;
 const EPOCH_CHANGED: &str = "messages were rewritten";
@@ -108,7 +108,7 @@ pub enum SessionError {
     MissingHeader { path: String },
     #[error("session log diverged ({reason}); rewrite required")]
     LogDiverged { reason: &'static str },
-    #[error("session {id} is open in another maki process")]
+    #[error("session {id} is open in another llamaki process")]
     Busy { id: MakiId },
     #[error("session {given_id} cannot be written while holding the claim on {claim_id}")]
     ClaimMismatch { claim_id: MakiId, given_id: MakiId },
