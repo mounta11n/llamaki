@@ -54,6 +54,17 @@ musl/macOS/Windows/BSD assets and publishes `sha256sums.txt`. Version tags are
 plain `X.Y.Z`: the update check parses three numeric components only, so
 prerelease tags like `0.2.0-rc1` are ignored (parser fix is on the roadmap).
 
+Two fork gotchas, both handled once:
+
+- The fork inherited all 83 upstream tags (`v0.1.0`…`v0.7.4`), which would
+  collide with our own version line. They were deleted on origin and locally;
+  upstream keeps its own. Fetch upstream with `--no-tags` so they do not come
+  back into our tag namespace.
+- GitHub forks run no Actions until the owner clicks **"I understand my
+  workflows, go ahead and enable them"** once in the Actions tab
+  (https://github.com/mounta11n/llamaki/actions). There is no API for that
+  click. Until then a tag push triggers nothing; re-push the tag afterwards.
+
 ## Rename roadmap (maki → llamaki)
 
 1. Done: own version line, own update channel, tag/version check.
