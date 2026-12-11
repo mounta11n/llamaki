@@ -143,7 +143,10 @@ jobs:
           STD: ${{ matrix.std }}
         run: |
           rustup toolchain install "$TOOLCHAIN" --profile minimal
-          rustup default "$TOOLCHAIN"
+          # A directory override beats the repo's rust-toolchain.toml: the pin
+          # is for local builds, the matrix picks the toolchain here (nightly
+          # for tier-3 targets that build std from source).
+          rustup override set "$TOOLCHAIN"
           if [ "$STD" = precompiled ]; then
             rustup target add "$TARGET"
           else
