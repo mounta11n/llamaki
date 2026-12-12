@@ -6,7 +6,7 @@ This repo is Yazan's own fork of [tontinton/maki](https://github.com/tontinton/m
 
 - **No upstream PRs.** The `custom` branch has drifted far enough that a PR would not apply. Do not write code for upstream review, do not worry about matching upstream's PR scope rules, and do not try to keep diffs minimal for someone else's review.
 - **Breaking UI changes are fine.** Look, wording, colors and layout are deliberate choices here, not something to soften into a config option unless it actually needs one.
-- **`origin` is your own fork, `upstream` is tontinton.** `origin/main` is a plain mirror of upstream and stays untouched: never commit work there, it would only collide with the next fetch. All work goes on `custom`, and a build of it is usually far from upstream's `main`.
+- **`origin` is your own fork, `upstream` is tontinton.** `custom` is the GitHub default branch. `origin/main` is a plain mirror of upstream and stays untouched: never commit work there, it would only collide with the next fetch. All work goes on `custom`, and a build of it is usually far from upstream's `main`.
 - **Rebasing onto upstream is a merge job, not a rebase job.** Expect conflicts in `llamaki-ui/src/components/status_bar.rs` first (it is a rewrite), then `tool_display.rs`, `theme.rs`, `llamaki-config/src/lib.rs` and the generated docs. Do not resolve a conflict by taking upstream's side wholesale, that silently deletes fork behavior.
 - Upstream's `CONTRIBUTING.md` still describes upstream's rules. It is not this fork's contract. The rules in this file are.
 

@@ -10,8 +10,8 @@ a contribution branch, and nothing here is meant to become an upstream PR.
 - Own version line starts at **0.1.0** (`Cargo.toml`, `workspace.package.version`).
 - `origin` = `mounta11n/llamaki` (own repo, formerly `mounta11n/maki`; GitHub
   redirects the old URL). `upstream` = `tontinton/maki`.
-- `origin/main` mirrors upstream and stays untouched. Work happens on `custom`,
-  releases are tagged from `custom`.
+- `custom` is the GitHub default branch. `origin/main` mirrors upstream and stays
+  untouched. Work happens on `custom`, releases are tagged from `custom`.
 
 ## Upstream sync policy
 
