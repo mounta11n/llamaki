@@ -166,3 +166,11 @@ Run `llamaki acp` or configure your ACP supporting editor to use Llamaki, e.g. i
 ## Community
 
 This fork has no community server of its own. Bugs in Llamaki belong in [this repo's issues](https://github.com/mounta11n/llamaki/issues). For maki itself there is the upstream [Discord](https://discord.gg/8VKuA4naC3).
+
+## Acknowledgements and transparency
+
+Thank you to [Tony Solomonik](https://tontinton.com) for imagining and building maki. His idea and the quality of his implementation deserve enormous credit. Llamaki exists because that foundation is useful, inspiring and a pleasure to build on. I am deeply grateful for the work Tony and the upstream contributors have shared.
+
+Thank you also to [DeepSeek](https://www.deepseek.com/) and [Moonshot AI](https://www.moonshot.ai/) for their language models. This fork would not have been possible for me without them.
+
+Nearly all of the code written for this fork was produced with the help of language models, specifically `deepseek-flash` and `kimi-k3.1-pro`. My role is primarily high-level direction and supervision: I choose the goals, review the results and guide the work. Direct, targeted interventions in the code by me are rare in practice.
