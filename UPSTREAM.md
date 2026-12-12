@@ -76,8 +76,8 @@ Two fork gotchas, both handled once:
    under both names, `LLAMAKI_*` env with `MAKI_*` fallback, splash/docs/README.
    Provider identifiers (`originator=maki`, xAI client id, Copilot editor
    version, referers) and OTel metric/event names intentionally unchanged.
-   Still maki-flavored: `banner.png`, the static website (`site/index.html`,
-   plugin gallery), and the generated lua-api/`maki.d.luau` names (step 3).
+   The README banner and static website were migrated separately from this step;
+   the generated lua-api/`maki.d.luau` names moved in step 3.
 3. Done: crates and the Lua surface. Crate dirs and package names are
    `llamaki-*` (`llamaki-lua`, `llamaki-ui`, …), and the binary is `llamaki`.
    The Lua side is now primary-llamaki with the old names as working aliases:
@@ -95,8 +95,8 @@ Two fork gotchas, both handled once:
      page link to them. The lint rule `dropped_maki_error` keeps its id and
      recognizes both `maki.*` and `llamaki.*`. `gen-docs-check` also fails on a
      link to an anchor the Lua API page does not carry.
-   - Deliberately still maki: `banner.png`. The standalone website uses
-     `https://llamaki.1o.si/` and identifies llamaki as a standalone fork.
+   - The README banner and standalone website use llamaki branding. The site
+     uses `https://llamaki.1o.si/` and identifies llamaki as a standalone fork.
 4. Done: installers verify `sha256sums.txt` before unpacking; update comparison
    uses SemVer for prereleases and ignores build metadata.
 
@@ -104,5 +104,6 @@ Two fork gotchas, both handled once:
 
 The landing page, Zola docs and plugin gallery use `https://llamaki.1o.si/`.
 `site/build.sh` assembles them and the custom-domain `CNAME` into `site/_build/`.
-GitHub Pages is configured for Actions with that custom domain. The Pages workflow
-is manual-only until the owner approves DNS and the initial deployment.
+GitHub Pages is configured for Actions with that custom domain. DNS is verified,
+the certificate is approved and HTTPS is enforced. The Pages workflow is
+manual-only until the owner approves the initial deployment.

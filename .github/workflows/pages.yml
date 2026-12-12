@@ -1,6 +1,6 @@
 name: Pages
 
-# Manual until DNS and the initial publication are approved.
+# Manual until the initial publication is approved.
 on:
   workflow_dispatch:
 

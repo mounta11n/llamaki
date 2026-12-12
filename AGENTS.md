@@ -117,7 +117,7 @@ Step 3 of the rename. `llamaki` is the spelling to write; `maki` is a working al
 - **Skill**: builtin `llamaki-plugin-dev`, with `maki-plugin-dev` as an alias on the same skill (`skills[name] = skill` for both keys). The tool listing shows one line; the extra name rides in `(also: …)`.
 - **Docgen**: `plugins/llamaki.d.luau` (`declare llamaki`) and `plugins/maki.d.luau` (`declare maki`) are both generated from the one `api_docs()`, which stays stored under the `maki.` names; `ModuleDoc::renamed` / `primary_id` in `docs_render.rs` render the primary spelling and its `#llamaki-…` ids. Both files are registered in `plugins/.config.luau`, so type checking accepts either. `gen-docs-check` fails on a link to an anchor the Lua API page does not carry.
 - **Lint**: `dropped_maki_error` keeps its id (user configs name it) and matches both roots (`ROOTS` in `plugins/lint/dropped_maki_error/init.luau`); `fallible.luau` carries the paths under both. The permission scanner in `loader.rs` resolves a required module by either namespace.
-- **Still maki on purpose**: `banner.png`, the `maki.*` OTel names and provider identifiers above. The standalone website uses `https://llamaki.1o.si/` and identifies llamaki as a standalone fork. GitHub Pages uses a manual-only workflow until DNS and the initial deployment are approved.
+- **Still maki on purpose**: the `maki.*` OTel names and provider identifiers above. The README banner and standalone website use llamaki branding. The website uses `https://llamaki.1o.si/` and identifies llamaki as a standalone fork. DNS is verified and HTTPS is enforced; GitHub Pages uses a manual-only workflow until the initial deployment is approved.
 
 ## Fork differences (vs upstream `main`)
 
