@@ -105,5 +105,5 @@ Two fork gotchas, both handled once:
 The landing page, Zola docs and plugin gallery use `https://llamaki.1o.si/`.
 `site/build.sh` assembles them and the custom-domain `CNAME` into `site/_build/`.
 GitHub Pages is configured for Actions with that custom domain. DNS is verified,
-the certificate is approved and HTTPS is enforced. The Pages workflow is
-manual-only until the owner approves the initial deployment.
+the certificate is approved and HTTPS is enforced. Pages deploys on site-affecting
+pushes to `custom` and by manual dispatch; `main` remains the upstream mirror.

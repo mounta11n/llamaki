@@ -1,8 +1,16 @@
 name: Pages
 
-# Manual until the initial publication is approved.
+# Publish site changes from custom; manual dispatch remains available.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - custom
+    paths:
+      - "site/**"
+      - "install.sh"
+      - "install.ps1"
+      - ".github/workflows/pages.yml"
 
 concurrency:
   group: pages
