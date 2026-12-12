@@ -11,7 +11,7 @@ Maki has two ways for Lua to react to what the agent does.
 
 | You want to | Use |
 | --- | --- |
-| Know that something happened | [Autocmds](/docs/lua-api/#maki-api-create_autocmd) |
+| Know that something happened | [Autocmds](/docs/lua-api/#llamaki-api-create_autocmd) |
 | Change what happens, or stop it | Slots |
 
 Autocmds are notifications. Many plugins can listen to one event, they run in no
@@ -72,7 +72,7 @@ already done, so `reason` only replaces the text the model reads.
 | `tool` | tool name |
 | `tool_id` | id of the call, empty for nested calls |
 | `tool_kind` | kind the tool declares, like `read`, `edit`, or `execute`. `nil` if it declares none. |
-| `origin` | `"model"`, or `"nested"` when `batch`, `code_execution`, or `maki.agent.call_tool` made the call |
+| `origin` | `"model"`, or `"nested"` when `batch`, `code_execution`, or `llamaki.agent.call_tool` made the call |
 | `output_mode` | `"compact"` when the result goes to the model, `"full"` when code such as `code_execution` made the call and needs the complete text |
 | `session_id` | session of the call. A subagent's calls arrive as `"model"` under its own session. |
 | `deadline_ms` | milliseconds left before the layer is dropped |
@@ -85,7 +85,7 @@ The model reaches for `grep -r` even when `rg` is installed. Denying costs a
 model round trip every time it happens. A rewrite fixes the command in place:
 
 ```lua
-maki.api.set_slot("tool.bash.input", function(prev, input, ctx)
+llamaki.api.set_slot("tool.bash.input", function(prev, input, ctx)
   input.command = input.command:gsub("^grep %-r ", "rg ")
   return prev(input, ctx)
 end)
@@ -100,7 +100,7 @@ When there is no good rewrite, stop the call and say why. The reason reaches
 the model as the tool result:
 
 ```lua
-maki.api.set_slot("tool.bash.input", function(prev, input, ctx)
+llamaki.api.set_slot("tool.bash.input", function(prev, input, ctx)
   if input.command:find("git push %-%-force") then
     return nil, "Force pushing is not allowed here. Open a PR instead."
   end
@@ -120,7 +120,7 @@ both modes:
 ```lua
 local MAX = 200
 
-maki.api.set_slot("tool.bash.output", function(prev, out, ctx)
+llamaki.api.set_slot("tool.bash.output", function(prev, out, ctx)
   if ctx.output_mode == "full" then
     return prev(out, ctx)
   end
@@ -153,7 +153,7 @@ Some calls are risky in a way only a plugin can spot. Return
 `reason` shown in it:
 
 ```lua
-maki.api.set_slot("tool.bash.input", function(prev, input, ctx)
+llamaki.api.set_slot("tool.bash.input", function(prev, input, ctx)
   if input.command:find("terraform apply", 1, true) then
     return nil, { ask = "This changes live infrastructure." }
   end
@@ -241,7 +241,7 @@ that apart from leaving it alone. Set it to another value, or deny the call.
 client tools that register later:
 
 ```lua
-maki.api.set_slot("tool.*.output", function(prev, out, ctx)
+llamaki.api.set_slot("tool.*.output", function(prev, out, ctx)
   out.text = out.text:gsub("sk%-%w+", "[redacted]")
   return prev(out, ctx)
 end)
@@ -298,7 +298,7 @@ never sees it, the user sees `reason`, and `TurnEnd` reports `"dropped"`. A
 rewrite with no text and no images also drops it.
 
 ```lua
-maki.api.set_slot("agent.user_message", function(prev, msg, ctx)
+llamaki.api.set_slot("agent.user_message", function(prev, msg, ctx)
   if msg.text:find("AKIA%u%u%u%u") then
     return nil, "That message holds an AWS key. Remove it and send again."
   end
@@ -311,19 +311,19 @@ whole, as when a layer wraps context around it. Otherwise the title comes from
 the rewrite, so a redacted secret stays out of it.
 
 No slot rewrites the model's own replies. To watch them, listen to
-[`TurnComplete`](/docs/lua-api/#maki-api-create_autocmd). It fires once per
+[`TurnComplete`](/docs/lua-api/#llamaki-api-create_autocmd). It fires once per
 model response, before that response's tool calls run, and `data.message`
 needs `session_read`:
 
 ```lua
-maki.api.create_autocmd("TurnComplete", {
+llamaki.api.create_autocmd("TurnComplete", {
   callback = function(ev)
     local msg = ev.data.message
     if not msg or ev.data.id then return end
     for _, block in ipairs(msg.content) do
       local text = block.text or block.thinking
       if text and text:find("AKIA%u%u%u%u") then
-        maki.log.warn("a model reply holds an AWS key")
+        llamaki.log.warn("a model reply holds an AWS key")
       end
     end
   end,
@@ -332,7 +332,7 @@ maki.api.create_autocmd("TurnComplete", {
 
 `data.id` is set on a subagent's response, so this handler watches only the
 main session. The message has the shape of a
-[`maki.session.messages`](/docs/lua-api/#maki-session-messages) entry.
+[`llamaki.session.messages`](/docs/lua-api/#llamaki-session-messages) entry.
 
 ### agent.stop
 
@@ -341,8 +341,8 @@ the final answer. Append to `continue` to send the text as the next message
 and keep going:
 
 ```lua
-maki.api.set_slot("agent.stop", function(prev, stop, ctx)
-  local todo = maki.fs.read("TODO.md")
+llamaki.api.set_slot("agent.stop", function(prev, stop, ctx)
+  local todo = llamaki.fs.read("TODO.md")
   if todo and todo:find("%- %[ %]") then
     stop.continue = (stop.continue and stop.continue .. "\n" or "")
       .. "TODO.md still has open items. Keep going."
@@ -359,7 +359,7 @@ A run continues at most 3 times in a row, so a layer that always answers
 `reason` is `"auto"` (the context crossed its threshold), `"overflow"` (the
 provider rejected the prompt as too long), `"manual"` (`/compact`), or
 `"requested"` (a plugin called
-[`maki.session.request_compact`](/docs/lua-api/#maki-session-request_compact)).
+[`llamaki.session.request_compact`](/docs/lua-api/#llamaki-session-request_compact)).
 `usable` is the token budget `context_size` is measured against.
 `request_instructions` is what the user typed after `/compact`, or the
 `instructions` the plugin passed.
@@ -394,7 +394,7 @@ and `collapse` holds the indexes it picked. Set `collapse` to replace that pick.
 This layer keeps every `todo_write` result:
 
 ```lua
-maki.api.set_slot("agent.compact.prepare", function(prev, prep, ctx)
+llamaki.api.set_slot("agent.compact.prepare", function(prev, prep, ctx)
   local collapse = {}
   for _, i in ipairs(prep.collapse) do
     if prep.results[i].tool ~= "todo_write" then
@@ -417,13 +417,13 @@ because a source sees what the user is typing. Append your sources and pass
 the list on:
 
 ```lua
-maki.api.set_slot("completion.sources", function(prev, sources)
+llamaki.api.set_slot("completion.sources", function(prev, sources)
   table.insert(sources, {
     trigger = "#",
     name = "issues",
     complete = function(query, ctx)
-      local id = maki.fn.jobstart({ "gh", "issue", "list", "--search", query })
-      local out = id and maki.fn.jobwait(id)
+      local id = llamaki.fn.jobstart({ "gh", "issue", "list", "--search", query })
+      local out = id and llamaki.fn.jobwait(id)
       local items = {}
       if not out then
         return items
@@ -472,7 +472,7 @@ rules and YOLO have had their say. The prompt is its default, so a layer either
 answers for the user or passes the call on:
 
 ```lua
-maki.api.set_slot("permission.prompt", function(prev, req, ctx)
+llamaki.api.set_slot("permission.prompt", function(prev, req, ctx)
   if req.tool == "bash" and req.input.command:match("^git status") then
     return { decision = "allow" }
   end
@@ -498,7 +498,7 @@ and no `permission.prompt` layer may answer it. Under YOLO those escalated
 calls are the only ones that would reach a layer at all.
 
 `ctx` is the agent ctx of the call. `ctx:session_id()` and `ctx:task_id()` say
-whose call it is, a subagent included, and `maki.agent.session(ctx, ...)` with
+whose call it is, a subagent included, and `llamaki.agent.session(ctx, ...)` with
 no tools can ask a model, billed to that session.
 
 When a layer allows a call, its tool row shows which plugin allowed it, since
@@ -513,7 +513,7 @@ a layer. Wrapping costs the same as a `tool.<name>.input` layer, see the
 ## Plugin slots
 
 A plugin can define an extension point of its own with
-[`declare_slot`](/docs/lua-api/#maki-api-declare_slot). The declaring plugin
+[`declare_slot`](/docs/lua-api/#llamaki-api-declare_slot). The declaring plugin
 owns the name and supplies the default, and wraps its own slot for free. A
 layer from any other plugin steers a chain the owner's callers trust, so it
 pays, and the owner sets the price, because the owner is the only one who knows
@@ -521,12 +521,12 @@ what its default does with the arguments:
 
 ```lua
 -- owner: layering this only rewrites text, so say so
-local render = maki.api.declare_slot("myplugin.render", function(text)
+local render = llamaki.api.declare_slot("myplugin.render", function(text)
   return text:upper()
 end, { capability = {} })
 
 -- any other plugin, granted nothing
-maki.api.set_slot("myplugin.render", function(prev, text)
+llamaki.api.set_slot("myplugin.render", function(prev, text)
   return "[" .. prev(text) .. "]"
 end)
 
@@ -551,10 +551,10 @@ layers that trusted the old one.
 Names starting with `tool.`, `ui.`, `agent.`, and `permission.` are reserved for
 maki, which fires them at points whose ordering it guarantees.
 
-Use `maki.api.get_slots()` to see who owns and who wraps each slot.
+Use `llamaki.api.get_slots()` to see who owns and who wraps each slot.
 
 ## Limits
 
-A layer has no agent context, so `maki.agent.call_tool` and
-`maki.agent.session` are out of reach inside one. Read files, run jobs, and
+A layer has no agent context, so `llamaki.agent.call_tool` and
+`llamaki.agent.session` are out of reach inside one. Read files, run jobs, and
 decide from those.

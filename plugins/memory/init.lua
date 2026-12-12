@@ -1,7 +1,7 @@
-local ToolView = require("maki.tool_view")
+local ToolView = require("llamaki.tool_view")
 local helpers = require("memory_helpers")
-local ListPicker = require("maki.list_picker")
-local Toast = require("maki.toast")
+local ListPicker = require("llamaki.list_picker")
+local Toast = require("llamaki.toast")
 
 local WRITE_TOOLS = { "write", "edit", "multiedit", "edit_lines", "insert_lines" }
 local VIEW_PREF_FILE = "picker_view"

@@ -41,7 +41,7 @@ Two signals:
 Run a collector on the usual ports, then in `init.lua`:
 
 ```lua
-maki.setup({
+llamaki.setup({
     telemetry = {
         enabled = true,
         metrics_exporter = "otlp",
@@ -118,7 +118,7 @@ protocol as well, so the protocol comes from the environment or the SDK
 default and a gRPC setting in Lua never reaches an HTTP collector.
 
 ```lua
-maki.setup({
+llamaki.setup({
     telemetry = {
         enabled = true,
         metrics_exporter = "otlp",
@@ -184,7 +184,7 @@ these defaults and settings:
   `service.name` in it beats `OTEL_SERVICE_NAME`, as in the Rust SDK. Maki's
   `service.version`, `os.type` and `host.arch` now win over the same keys in
   it.
-- `telemetry.sdk.name` is `opentelemetry` instead of `maki-otel`, and
+- `telemetry.sdk.name` is `opentelemetry` instead of `llamaki-otel`, and
   `telemetry.sdk.version` is the SDK's version instead of maki's.
 
 ## Resource
@@ -218,12 +218,12 @@ point marked `otel.metric.overflow=true`.
 
 | Metric | Unit | Attributes |
 | --- | --- | --- |
-| `maki.session.count` | | `start_type` = `fresh`, `resume`, `continue` |
+| `llamaki.session.count` | | `start_type` = `fresh`, `resume`, `continue` |
 | `maki.token.usage` | tokens | `type` = `input`, `output`, `cacheRead`, `cacheCreation`, plus `model` and `provider` |
 | `maki.cost.usage` | USD | `model`, `provider` |
-| `maki.lines_of_code.count` | | `type` = `added`, `removed` |
+| `llamaki.lines_of_code.count` | | `type` = `added`, `removed` |
 | `maki.tool.decision` | | `tool_name`, `decision` = `accept`/`reject`, `source` |
-| `maki.commit.count` | | |
+| `llamaki.commit.count` | | |
 | `maki.pull_request.count` | | |
 | `maki.active_time.total` | s | `type` = `cli` |
 
@@ -253,8 +253,8 @@ attributes, and the body is empty.
 | Event | Attributes |
 | --- | --- |
 | `maki.user_prompt` | `prompt_length`, and `prompt` only with `log_user_prompts` |
-| `maki.api_request` | `model`, `provider`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_creation_tokens`, `cost_usd`, `duration_ms`, `stop_reason` |
-| `maki.api_error` | `model`, `provider`, `error`, `status_code`, `attempt`, `duration_ms` |
+| `llamaki.api_request` | `model`, `provider`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_creation_tokens`, `cost_usd`, `duration_ms`, `stop_reason` |
+| `llamaki.api_error` | `model`, `provider`, `error`, `status_code`, `attempt`, `duration_ms` |
 | `maki.tool_result` | `tool_name`, `tool_source`, `success`, `duration_ms`, `error_type`, and `tool_input` only with `log_tool_details` |
 | `maki.tool_decision` | `tool_name`, `decision`, `source` |
 
@@ -278,7 +278,7 @@ The cheapest check is the console exporter. Run maki with
 `metrics_exporter = "console"`, do something, quit, and look for
 `otel console export` in the log file.
 
-Against a real collector, `maki.session.count` should appear within one metrics
+Against a real collector, `llamaki.session.count` should appear within one metrics
 interval (60 seconds by default). Shorten it while testing with
 `metrics_interval_ms = 5000`.
 

@@ -10,11 +10,11 @@ use std::sync::Arc;
 use color_eyre::Result;
 use color_eyre::eyre::Context;
 
-use maki_agent::tools::ToolRegistry;
-use maki_config::project::{self, TrustMode};
-use maki_config::{Config, load_env_files, load_permissions};
-use maki_lua::{DiscoveredPackage, InitFiles, Interaction, PluginHost};
-use maki_storage::StateDir;
+use llamaki_agent::tools::ToolRegistry;
+use llamaki_config::project::{self, TrustMode};
+use llamaki_config::{Config, load_env_files, load_permissions};
+use llamaki_lua::{DiscoveredPackage, InitFiles, Interaction, PluginHost};
+use llamaki_storage::StateDir;
 
 use crate::cli::{AuthAction, Cli, Command, McpAction, MigrateAction, SessionAction, TrustAction};
 use crate::project_trust;
@@ -28,7 +28,7 @@ fn sanitize_warnings(warnings: &[String]) -> Vec<String> {
     warnings
         .iter()
         .map(String::as_str)
-        .map(maki_lua::sanitize_message)
+        .map(llamaki_lua::sanitize_message)
         .collect()
 }
 
@@ -74,10 +74,10 @@ async fn load_plugins(
     // Opens the provider registration window and drops what the previous load
     // registered: on a `/reload` this host is a new one, and an entry the old
     // one left behind answers on a channel nobody serves.
-    maki_providers::plugin::begin_load();
-    let legacy_warnings = maki_providers::plugin::keep_legacy_selections();
+    llamaki_providers::plugin::begin_load();
+    let legacy_warnings = llamaki_providers::plugin::keep_legacy_selections();
 
-    let discovery = maki_lua::discover_installed(no_plugins);
+    let discovery = llamaki_lua::discover_installed(no_plugins);
     // Includes the names discovery refused, so a package it could not read does
     // not become a config error pointing at the user's `plugins.<name>` table.
     let discovered_names = discovery.known_names();
@@ -102,8 +102,8 @@ async fn load_plugins(
 
     // Before any plugin can call `maki.net`, so the first request already sees
     // the hosts the user exempted from the private-address block.
-    maki_lua::set_allowed_private_hosts(&config.net.allowed_private_hosts);
-    maki_lua::set_shell_preference(config.agent.shell.clone());
+    llamaki_lua::set_allowed_private_hosts(&config.net.allowed_private_hosts);
+    llamaki_lua::set_shell_preference(config.agent.shell.clone());
 
     if let Err(e) = host.load_builtins(&config.plugins) {
         let e = color_eyre::eyre::Report::from(e).wrap_err("load builtin plugins");
@@ -116,7 +116,7 @@ async fn load_plugins(
     // Installing here rather than inside `maki.pack.add` keeps a clone off the
     // Lua thread, and is the phase Neovim's own `load` default defers to.
     let declared = declared_packages(host)?;
-    let installed = maki_lua::install_declared(&declared, interaction).await;
+    let installed = llamaki_lua::install_declared(&declared, interaction).await;
     warnings.extend(installed.failures);
     let available: Vec<DiscoveredPackage> = discovery
         .packages
@@ -132,12 +132,12 @@ async fn load_plugins(
     // Publishes this load's providers in one step. Until here every reader
     // still sees the generation that was serving, so a `/reload` never opens a
     // window in which a registered provider answers "unknown".
-    maki_providers::plugin::commit_load();
+    llamaki_providers::plugin::commit_load();
 
     Ok((config, sanitize_warnings(&warnings)))
 }
 
-fn declared_packages(host: &PluginHost) -> Result<Vec<maki_lua::Declared>> {
+fn declared_packages(host: &PluginHost) -> Result<Vec<llamaki_lua::Declared>> {
     host.declared_packages().context("read declared packages")
 }
 
@@ -157,10 +157,10 @@ async fn cli_stack(
     // First, as in `cmd::tui::run`, so anything that resolves a model sees the
     // models the TUI would.
     let storage = StateDir::resolve().context("resolve data directory")?;
-    maki_providers::model_registry::load(&storage);
+    llamaki_providers::model_registry::load(&storage);
     let cwd = env::current_dir().unwrap_or_else(|_| ".".into());
     // The `trust.paths` policy deliberately stops at the session entry points
-    // (`cmd::tui`, `maki-acp`): a one-shot utility would record a grant the
+    // (`cmd::tui`, `llamaki-acp`): a one-shot utility would record a grant the
     // user never saw, for a session it never runs.
     let trust = project::resolve_noninteractive(&cwd, trust_mode);
     load_env_files(&trust.project_config);

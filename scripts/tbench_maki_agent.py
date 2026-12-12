@@ -7,7 +7,7 @@ Setup:
     harbor dataset download terminal-bench/terminal-bench-2
 
 Run a single task:
-    MOUNTS='["/usr/local/bin/maki:/mnt/maki:ro", "~/.maki/auth:/mnt/maki-auth:ro", "~/.maki/providers:/mnt/maki-providers:ro"]'
+    MOUNTS='["/usr/local/bin/maki:/mnt/maki:ro", "~/.maki/auth:/mnt/maki-auth:ro", "~/.maki/providers:/mnt/llamaki-providers:ro"]'
 
     harbor run \
       -t terminal-bench/fix-git \
@@ -146,7 +146,7 @@ class MakiAgent(BaseInstalledAgent):
         )
         await self.exec_as_root(
             environment,
-            command="if [ -d /mnt/maki-providers ]; then mkdir -p /root/.maki/providers && cp /mnt/maki-providers/* /root/.maki/providers/ && chmod +x /root/.maki/providers/*; fi",
+            command="if [ -d /mnt/llamaki-providers ]; then mkdir -p /root/.maki/providers && cp /mnt/llamaki-providers/* /root/.maki/providers/ && chmod +x /root/.maki/providers/*; fi",
         )
 
     @with_prompt_template

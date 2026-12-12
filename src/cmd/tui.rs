@@ -8,14 +8,14 @@ use std::time::Instant;
 use color_eyre::Result;
 use color_eyre::eyre::Context;
 
-use maki_agent::command::{self, CustomCommand};
-use maki_agent::tools::ToolRegistry;
-use maki_config::project::{self, ProjectDecision, TrustAnswer, TrustMode, policy_grant};
-use maki_config::{Config, ProjectConfig, load_env_files, load_permissions};
-use maki_lua::{InitFiles, Interaction, PackPlan, PackReport, PluginHost};
-use maki_providers::model::Model;
-use maki_storage::StateDir;
-use maki_ui::{OpenSession, RunOutcome};
+use llamaki_agent::command::{self, CustomCommand};
+use llamaki_agent::tools::ToolRegistry;
+use llamaki_config::project::{self, ProjectDecision, TrustAnswer, TrustMode, policy_grant};
+use llamaki_config::{Config, ProjectConfig, load_env_files, load_permissions};
+use llamaki_lua::{InitFiles, Interaction, PackPlan, PackReport, PluginHost};
+use llamaki_providers::model::Model;
+use llamaki_storage::StateDir;
+use llamaki_ui::{OpenSession, RunOutcome};
 
 use crate::cli::Cli;
 use crate::provider_scripts;
@@ -38,8 +38,8 @@ struct Stack {
 }
 
 impl Stack {
-    fn timeouts(&self) -> maki_providers::Timeouts {
-        maki_providers::Timeouts::from(&self.config.provider)
+    fn timeouts(&self) -> llamaki_providers::Timeouts {
+        llamaki_providers::Timeouts::from(&self.config.provider)
     }
 }
 
@@ -265,7 +265,7 @@ async fn rebuild(
         teardown.defer(move || drop(stack));
     }
     let pack_report = match pack {
-        Some(plan) => Some(maki_lua::apply_pack_plan(plan).await),
+        Some(plan) => Some(llamaki_lua::apply_pack_plan(plan).await),
         None => None,
     };
 
@@ -284,7 +284,7 @@ async fn rebuild(
 
 pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> {
     let storage = StateDir::resolve().context("resolve data directory")?;
-    maki_providers::model_registry::load(&storage);
+    llamaki_providers::model_registry::load(&storage);
 
     let cwd = env::current_dir().unwrap_or_else(|_| ".".into());
 
@@ -335,7 +335,7 @@ pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> 
             .state
             .unanswered()
             .filter(|_| can_ask && stack.config.trust.prompt)
-            .map(maki_ui::ask_trust),
+            .map(llamaki_ui::ask_trust),
     };
     match answer {
         Some(answer) => {
@@ -474,8 +474,8 @@ pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> 
             }
         }
 
-        let outcome = maki_ui::run(
-            maki_ui::EventLoopParams {
+        let outcome = llamaki_ui::run(
+            llamaki_ui::EventLoopParams {
                 // The startup default only (`--model`, then last-used, then
                 // config). It seeds `ModelSlots` and catches a session whose
                 // model will not resolve. Otherwise each tab runs on its own
@@ -500,7 +500,7 @@ pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> 
                 ui_config: stack.config.ui.clone(),
                 input_history_size: stack.config.storage.input_history_size,
                 max_log_bytes: stack.config.storage.max_log_bytes,
-                permissions: Arc::new(maki_agent::permissions::PermissionManager::new(
+                permissions: Arc::new(llamaki_agent::permissions::PermissionManager::new(
                     stack.config.permissions.clone(),
                     cwd.clone(),
                     trust.project_config.clone(),
@@ -549,7 +549,7 @@ pub async fn run(mut cli: Cli, mut legacy_notice: Option<String>) -> Result<()> 
                     "plugin host and teardown joined"
                 );
                 if code != 0 {
-                    maki_otel::shutdown(crate::TELEMETRY_SHUTDOWN_TIMEOUT);
+                    llamaki_otel::shutdown(crate::TELEMETRY_SHUTDOWN_TIMEOUT);
                     std::process::exit(code);
                 }
                 return Ok(());
@@ -607,11 +607,11 @@ mod tests {
     use super::*;
     use clap::Parser;
     use color_eyre::eyre::eyre;
-    use maki_agent::tools::ToolRegistry;
-    use maki_config::RawConfig;
-    use maki_providers::Message;
-    use maki_storage::sessions::SessionClaim;
-    use maki_ui::AppSession;
+    use llamaki_agent::tools::ToolRegistry;
+    use llamaki_config::RawConfig;
+    use llamaki_providers::Message;
+    use llamaki_storage::sessions::SessionClaim;
+    use llamaki_ui::AppSession;
     use std::fs;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};

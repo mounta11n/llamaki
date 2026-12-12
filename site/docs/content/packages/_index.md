@@ -27,7 +27,7 @@ Declare managed packages in the global `init.lua`, normally
 `~/.config/maki/init.lua`:
 
 ```lua
-maki.pack.add({
+llamaki.pack.add({
   "https://github.com/example/maki-goal",
   {
     src = "https://github.com/example/maki-review",
@@ -47,7 +47,7 @@ revisions.
 
 Every project shares one lockfile and package directory, so a project
 `.maki/init.lua` cannot add packages. It can still read state with
-`maki.pack.get` and activate a package with `maki.packadd`.
+`llamaki.pack.get` and activate a package with `llamaki.packadd`.
 
 Maki refuses a package name that matches a builtin plugin or a package you
 placed by hand, and reports the conflict at startup.
@@ -56,7 +56,7 @@ Set `confirm = false` only when the package source is already trusted and Maki
 must run without a terminal:
 
 ```lua
-maki.pack.add({ "https://github.com/example/maki-goal" }, {
+llamaki.pack.add({ "https://github.com/example/maki-goal" }, {
   confirm = false,
 })
 ```
@@ -69,7 +69,7 @@ Set `load = false` to install a package without loading it at startup. Set
 `load` to a function when the package needs a custom entry point:
 
 ```lua
-maki.pack.add({
+llamaki.pack.add({
   {
     src = "https://github.com/example/maki-review",
     data = { module = "review" },
@@ -84,8 +84,8 @@ maki.pack.add({
 The function runs as the package owner. It receives the package `spec` and its
 installed `path`. The `data` field can contain any Lua value.
 
-See [`maki.pack.add`](/docs/lua-api/#maki-pack-add) and
-[`maki.pack.get`](/docs/lua-api/#maki-pack-get) for the full signatures.
+See [`llamaki.pack.add`](/docs/lua-api/#llamaki-pack-add) and
+[`llamaki.pack.get`](/docs/lua-api/#llamaki-pack-get) for the full signatures.
 
 ## Pinned revisions
 
@@ -98,7 +98,7 @@ A changed `src` makes the recorded revision meaningless, so Maki installs the
 new source and records it. That is also a new trust decision, so the install
 and permission prompts come back.
 
-Removing a `maki.pack.add` entry stops the package from loading. Its lockfile
+Removing a `llamaki.pack.add` entry stops the package from loading. Its lockfile
 entry and its checkout stay on disk until you delete them.
 
 ## Update packages
@@ -167,7 +167,7 @@ every guarded call it makes fails. The
 [permission list](/docs/lua-api/#plugin-permissions) covers what each name
 gates.
 
-Maki stores a package's [`net_hosts`](/docs/permissions/#plugin-egress-net-hosts)
+Maki stores a package's [`net_hosts`](/docs/permissions/#plugin-egress-net_hosts)
 with its approval. An update that widens the list or drops it asks again before
 it loads. An approval from before Maki stored hosts counts as every host, so
 adding a list to that package never prompts.
@@ -200,8 +200,8 @@ as a startup warning instead of loading.
 
 A plugin written for an older Maki may need these changes:
 
-- JSON null now decodes to [`maki.NIL`](/docs/lua-api/#maki-NIL), which is truthy. Pass `{ luanil = { object = true, array = true } }` to [`maki.json.decode`](/docs/lua-api/#maki-json-decode) to get nil back.
-- Messages from [`maki.session.messages`](/docs/lua-api/#maki-session-messages) changed shape. `hidden` is gone, and `display_text = ""` now marks a hidden message. A thinking block keeps its text in `thinking` instead of `text`. An image block has a `source`, which is a [`maki.image.Image`](/docs/lua-api/#maki-image-Image), instead of `media_type`.
+- JSON null now decodes to [`maki.NIL`](/docs/lua-api/#llamaki-NIL), which is truthy. Pass `{ luanil = { object = true, array = true } }` to [`llamaki.json.decode`](/docs/lua-api/#llamaki-json-decode) to get nil back.
+- Messages from [`llamaki.session.messages`](/docs/lua-api/#llamaki-session-messages) changed shape. `hidden` is gone, and `display_text = ""` now marks a hidden message. A thinking block keeps its text in `thinking` instead of `text`. An image block has a `source`, which is a [`llamaki.image.Image`](/docs/lua-api/#llamaki-image-Image), instead of `media_type`.
 - A package that calls session APIs or layers a tool or agent slot must list the `session_read`, `session_write` and `session_settings` keys it uses in its `plugin.toml`. The [session permissions](/docs/permissions/#session-permissions) and the [layer price table](/docs/hooks/#rules) say which. A `plugin.toml` you wrote yourself grants every key it does not list. An `init.lua` without a `plugin.toml` is denied every guarded call, the session APIs included.
 
 ## Install by hand
@@ -226,14 +226,14 @@ with no approval step.
 ## Activate an installed package
 
 An `opt` directory, or a managed package declared with `load = false`, starts
-with `maki.packadd`. Call it from `init.lua` or from another package:
+with `llamaki.packadd`. Call it from `init.lua` or from another package:
 
 ```lua
-maki.packadd("my-package")
+llamaki.packadd("my-package")
 ```
 
 Maki loads the named package after the calling Lua task returns. A package
-that `maki.packadd` activates can activate another one in turn. Maki reports a
+that `llamaki.packadd` activates can activate another one in turn. Maki reports a
 name that no installed package matches, and refuses a package that
 `plugins.<name>.enabled = false` disabled.
 

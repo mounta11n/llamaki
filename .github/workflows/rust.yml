@@ -127,10 +127,16 @@ jobs:
       - name: Lint
         if: ${{ !cancelled() }}
         run: just lint-lua
-      # A rule that stops matching after a lute update reports nothing, so check that ours still fires.
+      # A rule that stops matching after a lute update reports nothing, so check that ours still fires,
+      # under the legacy `maki` global and under the primary `llamaki` one, while a caught error passes.
       - name: Lint rules fire
         if: ${{ !cancelled() }}
-        run: cd plugins && lute lint --no-default-lints -s 'maki.fs.rm("x")' | grep -qF 'maki.fs.rm returns'
+        run: |
+          cd plugins
+          for root in maki llamaki; do
+            lute lint --no-default-lints -s "$root.fs.rm(\"x\")" | grep -qF "$root.fs.rm returns"
+          done
+          ! lute lint --no-default-lints -s 'local ok = llamaki.fs.rm("x")' | grep -qF 'fs.rm returns'
       - name: Analyzer lints
         if: ${{ !cancelled() }}
         run: just analyze-lua

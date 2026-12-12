@@ -41,7 +41,7 @@ async fn main() {
     let result = cmd::dispatch(Cli::parse()).await;
     // Detached export tasks die with the process; drain them here, before
     // the `exit` below skips every destructor.
-    maki_otel::shutdown(TELEMETRY_SHUTDOWN_TIMEOUT);
+    llamaki_otel::shutdown(TELEMETRY_SHUTDOWN_TIMEOUT);
     let code = match result {
         Ok(()) => 0,
         Err(e) => {

@@ -13,7 +13,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use maki_agent::{
+use llamaki_agent::{
     AgentEvent, EndReason, Envelope, SessionControl, SubagentInfo, TurnCompleteEvent,
 };
 use serde::Serialize;
@@ -258,8 +258,8 @@ fn verdict(control: &SessionControl) -> (TaskStatus, String) {
 
 #[cfg(test)]
 mod tests {
-    use maki_agent::{Cutter, DoneReason};
-    use maki_providers::{ContentBlock, Message, Role, TokenUsage};
+    use llamaki_agent::{Cutter, DoneReason};
+    use llamaki_providers::{ContentBlock, Message, Role, TokenUsage};
     use serde_json::{Value, json};
     use test_case::test_case;
 

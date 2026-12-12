@@ -1,8 +1,8 @@
-local truncate = require("maki.truncate")
-local ToolView = require("maki.tool_view")
-local shorten_path = require("maki.shorten_path")
-local color = require("maki.color")
-local output_limits = require("maki.output_limits")
+local truncate = require("llamaki.truncate")
+local ToolView = require("llamaki.tool_view")
+local shorten_path = require("llamaki.shorten_path")
+local color = require("llamaki.color")
+local output_limits = require("llamaki.output_limits")
 
 local NO_MATCHES = "No files found"
 local COUNT_TOTAL = "%d %s in %d %s"

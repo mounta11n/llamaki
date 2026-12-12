@@ -11,7 +11,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 
 use color_eyre::Result;
 use color_eyre::eyre::{Context, bail};
-use maki_storage::paths::{self, tilde};
+use llamaki_storage::paths::{self, tilde};
 
 use crate::provider_scripts::{self, MIGRATE_COMMAND, Reference, Script};
 
@@ -396,7 +396,7 @@ fn merge_recent_models(old: &Path, new: &Path) -> Result<bool> {
     let (Some(current), Some(earlier)) = (parse(new), parse(old)) else {
         return Ok(false);
     };
-    let merged = maki_storage::model::merge_recents(&current, &earlier);
+    let merged = llamaki_storage::model::merge_recents(&current, &earlier);
     fs::write(new, serde_json::to_vec_pretty(&merged)?)
         .with_context(|| format!("write {}", tilde(new)))?;
     Ok(true)

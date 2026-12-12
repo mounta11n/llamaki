@@ -35,7 +35,7 @@ If you pass a prompt (or pipe stdin) without `--print`, the TUI still opens and 
 | `--permission-mode` | error | error | yes |
 | `--include-partial-messages` | no | no | yes |
 
-`no` means the flag is ignored. `error` means Llamaki exits before the run starts. Subcommands reject `--image`, `--max-turns`, `--max-budget-usd`, `--permission-mode` and the system prompt flags, except that [`llamaki acp`](#maki-acp) and [`llamaki prompt`](#maki-prompt) take the system prompt flags.
+`no` means the flag is ignored. `error` means Llamaki exits before the run starts. Subcommands reject `--image`, `--max-turns`, `--max-budget-usd`, `--permission-mode` and the system prompt flags, except that [`llamaki acp`](#llamaki-acp) and [`llamaki prompt`](#llamaki-prompt) take the system prompt flags.
 
 ### Shared flags (detail)
 
@@ -135,13 +135,13 @@ The document has these fields:
 | Field | Meaning |
 |-------|---------|
 | `format` | Version of the document format, currently `1` |
-| `model` | Model spec as stored. Import keeps any string and resolves it when the session opens. When it is missing or blank, no model is stored and the session opens on the default model. In the TUI, [`llamaki.session.new`](/docs/lua-api/#maki-session-new) uses the focused tab's model instead |
+| `model` | Model spec as stored. Import keeps any string and resolves it when the session opens. When it is missing or blank, no model is stored and the session opens on the default model. In the TUI, [`llamaki.session.new`](/docs/lua-api/#llamaki-session-new) uses the focused tab's model instead |
 | `mode` | `build` or `plan` |
 | `thinking` | Thinking setting, spelled as in `/thinking` |
 | `fast` | Fast mode on or off. Off when missing |
 | `title` | Session title. Import keeps a given title and only collapses its whitespace to single spaces. When it is missing or blank, import generates one from the history |
 | `facts` | The date, working directory, model, instructions and hints the model was last told. On import the model is told what changed |
-| `messages` | The conversation in the same shape [`maki.session.messages`](/docs/lua-api/#maki-session-messages) returns |
+| `messages` | The conversation in the same shape [`llamaki.session.messages`](/docs/lua-api/#llamaki-session-messages) returns |
 
 Import drops top-level fields it does not know, so keep your own metadata outside the document. A `format` newer than the importer supports fails with "exported by a newer maki". Thinking blocks and their signatures are dropped on import, because they are bound to a system prompt the new session will not have. Orphan tool results and a dangling final tool call are repaired the way a resume repairs them. A content block of a known type that does not parse, or one without a `type`, is refused. A block of a type this run does not know is kept as it is.
 
@@ -173,7 +173,7 @@ back.focus = true
 assert(llamaki.session.new(back))
 ```
 
-`export` needs the `session_read` permission and `new` needs `session_write`. Let `redact` edit a copy made with [`llamaki.deepcopy`](/docs/lua-api/#maki-deepcopy), which keeps `maki.NIL` and empty arrays intact. Without `prompt` or `focus`, `new` only stores the session. Where settings come from and which frontends can open it are in the [`llamaki.session.new` reference](/docs/lua-api/#maki-session-new).
+`export` needs the `session_read` permission and `new` needs `session_write`. Let `redact` edit a copy made with [`llamaki.deepcopy`](/docs/lua-api/#llamaki-deepcopy), which keeps `maki.NIL` and empty arrays intact. Without `prompt` or `focus`, `new` only stores the session. Where settings come from and which frontends can open it are in the [`llamaki.session.new` reference](/docs/lua-api/#llamaki-session-new).
 ### `llamaki mcp`
 
 ```bash
@@ -241,7 +241,7 @@ llamaki migrate xdg
 llamaki migrate providers
 ```
 
-`xdg` moves a legacy `~/.maki/` into `~/.config/llamaki/`, `~/.local/state/llamaki/` and the other platform directories, leaving a backup next to it. Nothing else reads `~/.maki/` anymore, an existing `maki` directory under the platform directories is the one that keeps being used. Only run it if you still have `~/.maki/`. See [Configuration](/docs/configuration/#paths).
+`xdg` moves a legacy `~/.maki/` into `~/.config/llamaki/`, `~/.local/state/llamaki/` and the other platform directories, leaving a backup next to it. Nothing else reads `~/.maki/` anymore, an existing `maki` directory under the platform directories is the one that keeps being used. Only run it if you still have `~/.maki/`. See [Configuration](/docs/configuration/#storage).
 
 `providers` lists the old provider scripts that no Lua plugin replaces yet, and prints a prompt that asks a coding agent to port them. The prompt goes to stdout, so `llamaki "$(llamaki migrate providers)"` starts the agent on it. See [Migrating from provider scripts](/docs/providers/#migrating-from-provider-scripts).
 

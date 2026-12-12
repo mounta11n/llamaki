@@ -7,28 +7,28 @@ group = "Reference"
 
 # Lua API
 
-Maki plugins are plain Lua files. Everything a plugin can touch lives under
-one global table: `maki`. This reference documents every module, function,
-and method. It is generated straight from the source code by `maki-docgen`.
+Llamaki plugins are plain Lua files. Everything a plugin can touch lives under
+one global table: `llamaki`. This reference documents every module, function,
+and method. It is generated straight from the source code by `llamaki-docgen`.
 For where plugin files live and how to load them, read the
 [Plugins guide](/docs/plugins/) first.
 
-The API tries to mirror Neovim as much as possible (`maki.fs`, `maki.uv`,
-`maki.treesitter`, `maki.keymap`, `maki.base64`), signatures are kept identical
+The API tries to mirror Neovim as much as possible (`llamaki.fs`, `llamaki.uv`,
+`llamaki.treesitter`, `llamaki.keymap`, `llamaki.base64`), signatures are kept identical
 so code can be copy-pasted between the two without too many modifications.
 
 Plugins run compiled to native code (Luau JIT). If you are debugging a
-plugin and want full backtraces, start maki with `--no-jit`: it runs your
+plugin and want full backtraces, start llamaki with `--no-jit`: it runs your
 Lua on the interpreter with complete debug info instead.
 
 A small plugin looks like this:
 
 ```lua
-maki.api.register_command({
+llamaki.api.register_command({
   name = "greet",
   description = "Say hello from Lua",
   handler = function()
-    maki.ui.flash("hello from a plugin!")
+    llamaki.ui.flash("hello from a plugin!")
   end,
 })
 ```
@@ -42,9 +42,9 @@ One convention to remember: fallible runtime operations return a
 `(value, err)` pair instead of throwing. Check `err` before using `value`:
 
 ```lua
-local text, err = maki.fs.read("config.json")
+local text, err = llamaki.fs.read("config.json")
 if err then
-  maki.log.error("read failed: " .. err)
+  llamaki.log.error("read failed: " .. err)
   return
 end
 ```
@@ -59,7 +59,7 @@ this reference names the permission it needs. A gated call without its
 permission raises `permission denied: '<name>' not granted for this plugin`.
 Inside an action of your plugin, a call also raises when the `capability`
 of the action leaves its permission out, see
-`maki.api.register_action`.
+`llamaki.api.register_action`.
 
 - `fs_read`: reading files, and locating the directories maki keeps them in
 - `fs_write`: creating, changing, and removing files
@@ -76,7 +76,7 @@ Grants come from a `plugin.toml` next to the Lua file (for
 `~/.config/maki/init.lua` that is `~/.config/maki/plugin.toml`):
 
 ```toml
-min_maki_version = "0.4.12"
+min_llamaki_version = "0.1.0"
 
 [permissions]
 fs_read = true
@@ -93,73 +93,74 @@ input = true
 
 The rules:
 
-- No `plugin.toml` at all: every permission is denied, and maki logs a
+- No `plugin.toml` at all: every permission is denied, and Llamaki logs a
   warning at load time.
 - `plugin.toml` exists: permissions default to granted. Set a key to
   `false` to revoke it. An empty file grants everything.
 - Invalid TOML: everything denied, with a warning in the log.
-- A package, or a plugin maki ships, is read the other way round: a key it
+- A package, or a plugin Llamaki ships, is read the other way round: a key it
   does not name is not requested, so its `plugin.toml` lists everything it
   uses. Only a `plugin.toml` you wrote yourself defaults to granted.
 - `net_hosts` narrows `net = true` to a host allowlist, such as
   `["api.acme.com", "*.acme.dev"]`. Without it, `net` reaches any public
   host. A plugin that registers a provider must set it. See
-  [Plugin egress](/docs/permissions/#plugin-egress-net-hosts).
-- `min_maki_version` is optional and takes a plain semantic version as a lower
-  bound, so ranges do not work. When the field is invalid or the running
-  version is older, Maki skips the Lua in that directory and warns at startup
-  instead of failing. The same floor applies to an installed package, which is
-  skipped while the rest keep loading. `--no-plugins` still skips every user
-  plugin at once.
+  [Plugin egress](/docs/permissions/#plugin-egress-net_hosts).
+- `min_llamaki_version` is optional and takes a plain semantic version as a
+  lower bound, so ranges do not work. When the field is invalid or the running
+  version is older, Llamaki skips the Lua in that directory and warns at
+  startup instead of failing. The same floor applies to an installed package,
+  which is skipped while the rest keep loading. `--no-plugins` still skips
+  every user plugin at once. The older `min_maki_version` still works and is
+  read only when the new field is absent.
 
 ## Overview
 
 | Module | What it is for |
 | --- | --- |
 | [`maki`](#maki) | The global entry point. |
-| [`maki.pack`](#maki-pack) | Declare global packages and inspect package state. |
-| [`maki.api`](#maki-api) | Plugin registration. |
-| [`maki.plan`](#maki-plan) | Plan-mode surface for plugins. |
-| [`maki.agent`](#maki-agent) | Subagent primitives for plugins that need to talk to an LLM. |
-| [`maki.agent.Session`](#maki-agent-Session) | A subagent session with its own conversation history. |
-| [`maki.async`](#maki-async) | Tools for running things concurrently in Lua plugins. |
-| [`maki.async.Semaphore`](#maki-async-Semaphore) | A counting semaphore for limiting how many tasks run at once. |
-| [`maki.async.Permit`](#maki-async-Permit) | One slot in a semaphore, obtained from `Semaphore:acquire()`. |
-| [`maki.async.Task`](#maki-async-Task) | Handle returned by `maki.async.spawn`. |
-| [`maki.base64`](#maki-base64) | Base64 encoding and decoding, modelled after `vim.base64`. |
-| [`maki.env`](#maki-env) | Paths to maki's own directories (config, state, logs, legacy). |
-| [`maki.fn`](#maki-fn) | Process and environment helpers, modeled after Neovim's `vim.fn` job control. |
-| [`maki.fs`](#maki-fs) | File-system utilities, modelled after `vim.fs` and `vim.uv`. |
-| [`maki.image`](#maki-image) | Small building blocks for working with images: probe metadata, decode pixels, resize, and encode back to bytes. |
-| [`maki.image.Image`](#maki-image-Image) | An image you can inspect, resize, and re-encode. |
-| [`maki.interpreter`](#maki-interpreter) | Run Python code in a memory-safe, time-limited sandbox. |
-| [`maki.json`](#maki-json) | JSON encoding, decoding, and schema validation. |
-| [`maki.json.SchemaValidator`](#maki-json-SchemaValidator) | A compiled JSON Schema validator. |
-| [`maki.keymap`](#maki-keymap) | Key mappings, modeled after `vim.keymap`. |
-| [`maki.log`](#maki-log) | Structured logging for plugins. |
-| [`maki.model`](#maki-model) | The model behind the focused session. |
-| [`maki.net`](#maki-net) | HTTP, plain TCP, and Unix sockets for plugins. |
-| [`maki.net.Conn`](#maki-net-Conn) | A TCP or Unix socket connection, from `maki.net.connect`, `maki.net.connect_unix` or `Listener:accept`. |
-| [`maki.net.Listener`](#maki-net-Listener) | A Unix socket listener opened by `maki.net.listen_unix`. |
-| [`maki.provider`](#maki-provider) | Providers implemented in Lua. |
-| [`maki.provider.auth`](#maki-provider-auth) | Credential storage for the providers this plugin registered. |
-| [`maki.session`](#maki-session) | Host session primitives. |
-| [`maki.Timer`](#maki-Timer) | Handle returned by `maki.defer_fn`. |
-| [`maki.task`](#maki-task) | The subagents of the focused session and their transcripts. |
-| [`maki.text`](#maki-text) | Text utilities: format conversion, UTF-8 decoding and the fuzzy matcher the built-in pickers use. |
-| [`maki.treesitter`](#maki-treesitter) | Tree-sitter parsing and query API. |
-| [`maki.treesitter.language`](#maki-treesitter-language) | Language registry for tree-sitter grammars. |
-| [`maki.treesitter.query`](#maki-treesitter-query) | Query compilation and lookup. |
-| [`maki.treesitter.Query`](#maki-treesitter-Query) | A compiled tree-sitter query. |
-| [`maki.treesitter.Tree`](#maki-treesitter-Tree) | A parsed syntax tree. |
-| [`maki.treesitter.Node`](#maki-treesitter-Node) | A single node in a parsed syntax tree. |
-| [`maki.treesitter.LanguageTree`](#maki-treesitter-LanguageTree) | Manages parsing of a source string for a single language. |
-| [`maki.ui`](#maki-ui) | Functions for building interactive UI. |
-| [`maki.ui.Win`](#maki-ui-Win) | Handle to a floating or split window. |
-| [`maki.ui.Buf`](#maki-ui-Buf) | A content buffer that holds styled lines of text. |
-| [`maki.uv`](#maki-uv) | System and environment utilities, modelled after `vim.uv`. |
-| [`maki.version`](#maki-version) | Version parsing and comparison with the same API as Neovim's `vim.version`. |
-| [`maki.yaml`](#maki-yaml) | YAML encoding and decoding. |
+| [`llamaki-pack`](#llamaki-pack) | Declare global packages and inspect package state. |
+| [`llamaki-api`](#llamaki-api) | Plugin registration. |
+| [`llamaki-plan`](#llamaki-plan) | Plan-mode surface for plugins. |
+| [`llamaki-agent`](#llamaki-agent) | Subagent primitives for plugins that need to talk to an LLM. |
+| [`llamaki-agent-Session`](#llamaki-agent-Session) | A subagent session with its own conversation history. |
+| [`llamaki-async`](#llamaki-async) | Tools for running things concurrently in Lua plugins. |
+| [`llamaki-async-Semaphore`](#llamaki-async-Semaphore) | A counting semaphore for limiting how many tasks run at once. |
+| [`llamaki-async-Permit`](#llamaki-async-Permit) | One slot in a semaphore, obtained from `Semaphore:acquire()`. |
+| [`llamaki-async-Task`](#llamaki-async-Task) | Handle returned by `llamaki.async.spawn`. |
+| [`llamaki-base64`](#llamaki-base64) | Base64 encoding and decoding, modelled after `vim.base64`. |
+| [`llamaki-env`](#llamaki-env) | Paths to maki's own directories (config, state, logs, legacy). |
+| [`llamaki-fn`](#llamaki-fn) | Process and environment helpers, modeled after Neovim's `vim.fn` job control. |
+| [`llamaki-fs`](#llamaki-fs) | File-system utilities, modelled after `vim.fs` and `vim.uv`. |
+| [`llamaki-image`](#llamaki-image) | Small building blocks for working with images: probe metadata, decode pixels, resize, and encode back to bytes. |
+| [`llamaki-image-Image`](#llamaki-image-Image) | An image you can inspect, resize, and re-encode. |
+| [`llamaki-interpreter`](#llamaki-interpreter) | Run Python code in a memory-safe, time-limited sandbox. |
+| [`llamaki-json`](#llamaki-json) | JSON encoding, decoding, and schema validation. |
+| [`llamaki-json-SchemaValidator`](#llamaki-json-SchemaValidator) | A compiled JSON Schema validator. |
+| [`llamaki-keymap`](#llamaki-keymap) | Key mappings, modeled after `vim.keymap`. |
+| [`llamaki-log`](#llamaki-log) | Structured logging for plugins. |
+| [`llamaki-model`](#llamaki-model) | The model behind the focused session. |
+| [`llamaki-net`](#llamaki-net) | HTTP, plain TCP, and Unix sockets for plugins. |
+| [`llamaki-net-Conn`](#llamaki-net-Conn) | A TCP or Unix socket connection, from `llamaki.net.connect`, `llamaki.net.connect_unix` or `Listener:accept`. |
+| [`llamaki-net-Listener`](#llamaki-net-Listener) | A Unix socket listener opened by `llamaki.net.listen_unix`. |
+| [`llamaki-provider`](#llamaki-provider) | Providers implemented in Lua. |
+| [`llamaki-provider-auth`](#llamaki-provider-auth) | Credential storage for the providers this plugin registered. |
+| [`llamaki-session`](#llamaki-session) | Host session primitives. |
+| [`llamaki-Timer`](#llamaki-Timer) | Handle returned by `llamaki.defer_fn`. |
+| [`llamaki-task`](#llamaki-task) | The subagents of the focused session and their transcripts. |
+| [`llamaki-text`](#llamaki-text) | Text utilities: format conversion, UTF-8 decoding and the fuzzy matcher the built-in pickers use. |
+| [`llamaki-treesitter`](#llamaki-treesitter) | Tree-sitter parsing and query API. |
+| [`llamaki-treesitter-language`](#llamaki-treesitter-language) | Language registry for tree-sitter grammars. |
+| [`llamaki-treesitter-query`](#llamaki-treesitter-query) | Query compilation and lookup. |
+| [`llamaki-treesitter-Query`](#llamaki-treesitter-Query) | A compiled tree-sitter query. |
+| [`llamaki-treesitter-Tree`](#llamaki-treesitter-Tree) | A parsed syntax tree. |
+| [`llamaki-treesitter-Node`](#llamaki-treesitter-Node) | A single node in a parsed syntax tree. |
+| [`llamaki-treesitter-LanguageTree`](#llamaki-treesitter-LanguageTree) | Manages parsing of a source string for a single language. |
+| [`llamaki-ui`](#llamaki-ui) | Functions for building interactive UI. |
+| [`llamaki-ui-Win`](#llamaki-ui-Win) | Handle to a floating or split window. |
+| [`llamaki-ui-Buf`](#llamaki-ui-Buf) | A content buffer that holds styled lines of text. |
+| [`llamaki-uv`](#llamaki-uv) | System and environment utilities, modelled after `vim.uv`. |
+| [`llamaki-version`](#llamaki-version) | Version parsing and comparison with the same API as Neovim's `vim.version`. |
+| [`llamaki-yaml`](#llamaki-yaml) | YAML encoding and decoding. |
 
 ## maki {#maki}
 
@@ -167,10 +168,10 @@ The global entry point. Every API lives under this table.
 
 ---
 
-### `maki.setup()` {#maki-setup}
+### `llamaki.setup()` {#llamaki-setup}
 
 ```lua
-maki.setup({config})
+llamaki.setup({config})
 ```
 
 Apply your personal configuration. This is only available inside `init.lua` (not in plugins) and can be called at most once. The table accepts the same keys as the Configuration reference.
@@ -182,7 +183,7 @@ Apply your personal configuration. This is only available inside `init.lua` (not
 **Example:**
 
 ```lua
-maki.setup({
+llamaki.setup({
 model = "opus",
 keymaps = false,
 })
@@ -190,15 +191,15 @@ keymaps = false,
 
 ---
 
-### `maki.split()` {#maki-split}
+### `llamaki.split()` {#llamaki-split}
 
 ```lua
-maki.split({s}, {sep}, {opts?})
+llamaki.split({s}, {sep}, {opts?})
 ```
 
 Split {s} at each occurrence of {sep} and return the pieces as a
 list. Mirrors Neovim's `vim.split`, so code using it can be copied
-between Neovim and maki. {sep} is a Lua pattern unless `plain` is
+between Neovim and llamaki. {sep} is a Lua pattern unless `plain` is
 set; an empty {sep} splits into single characters.
 
 **Parameters:**
@@ -214,17 +215,17 @@ set; an empty {sep} splits into single characters.
 **Example:**
 
 ```lua
-maki.split("a,b,c", ",")                   -- { "a", "b", "c" }
-maki.split("x*y*z", "*", { plain = true }) -- { "x", "y", "z" }
-maki.split("\nhello\nworld\n", "\n", { trimempty = true }) -- { "hello", "world" }
+llamaki.split("a,b,c", ",")                   -- { "a", "b", "c" }
+llamaki.split("x*y*z", "*", { plain = true }) -- { "x", "y", "z" }
+llamaki.split("\nhello\nworld\n", "\n", { trimempty = true }) -- { "hello", "world" }
 ```
 
 ---
 
-### `maki.packadd()` {#maki-packadd}
+### `llamaki.packadd()` {#llamaki-packadd}
 
 ```lua
-maki.packadd({name})
+llamaki.packadd({name})
 ```
 
 Load an installed package that is not active.
@@ -235,16 +236,16 @@ Load an installed package that is not active.
 
 ---
 
-### `maki.defer_fn()` {#maki-defer_fn}
+### `llamaki.defer_fn()` {#llamaki-defer_fn}
 
 ```lua
-maki.defer_fn({callback}, {ms})
+llamaki.defer_fn({callback}, {ms})
 ```
 
 Run {callback} once after {ms} milliseconds. It fires even if the tool
 call that scheduled it has ended or was cancelled, which is what a
 self-dismissing toast needs. For repeating work, use a
-`maki.async.sleep` loop inside `maki.async.spawn`.
+`llamaki.async.sleep` loop inside `llamaki.async.spawn`.
 
 You get back a handle. Its `:stop()` cancels a callback that has not
 fired yet, which is how you debounce: schedule, then stop and
@@ -256,16 +257,16 @@ logged and dropped, since nobody is waiting for a result.
 - `{callback}` (`function`) Called with no arguments.
 - `{ms}` (`integer`) Delay in milliseconds. Zero fires on the next tick.
 
-**Returns:** ([`maki.Timer`](#maki-Timer)) Handle with `:stop()` to cancel before it fires.
+**Returns:** ([`llamaki.Timer`](#llamaki-Timer)) Handle with `:stop()` to cancel before it fires.
 
 **Example:**
 
 ```lua
 -- A toast that dismisses itself 4 seconds later:
-local buf = maki.ui.buf({ scratch = true })
+local buf = llamaki.ui.buf({ scratch = true })
 buf:line("copied!")
-local win = maki.ui.open_win(buf, { split = "right", width = 20, height = 3 })
-maki.defer_fn(function() win:close() end, 4000)
+local win = llamaki.ui.open_win(buf, { split = "right", width = 20, height = 3 })
+llamaki.defer_fn(function() win:close() end, 4000)
 
 -- Repaint only after the user has stopped typing for half a second:
 local pending
@@ -273,24 +274,24 @@ local function repaint_soon()
   if pending then
     pending:stop()
   end
-  pending = maki.defer_fn(repaint, 500)
+  pending = llamaki.defer_fn(repaint, 500)
 end
 ```
 
 ---
 
-### `maki.notify()` {#maki-notify}
+### `llamaki.notify()` {#llamaki-notify}
 
 ```lua
-maki.notify({msg}, {level?}, {opts?})
+llamaki.notify({msg}, {level?}, {opts?})
 ```
 
-Show a one line notice. By default it goes to `maki.ui.flash`, with
+Show a one line notice. By default it goes to `llamaki.ui.flash`, with
 `{opts.title}` in front of the message when you pass one. Without a UI
 (`maki -p`, the sdk, ACP), the notice goes to the log.
 
 There is one handler for the whole process. Once a plugin calls
-`maki.set_notify_handler`, notices from every plugin go through it.
+`llamaki.set_notify_handler`, notices from every plugin go through it.
 That is how a UI plugin turns flashes into stacked toasts without
 any of the callers knowing about it.
 
@@ -305,25 +306,25 @@ any of the callers knowing about it.
 **Example:**
 
 ```lua
-maki.notify("saved!")
-maki.notify("build failed", "error", { title = "make" })
+llamaki.notify("saved!")
+llamaki.notify("build failed", "error", { title = "make" })
 ```
 
 ---
 
-### `maki.set_notify_handler()` {#maki-set_notify_handler}
+### `llamaki.set_notify_handler()` {#llamaki-set_notify_handler}
 
 ```lua
-maki.set_notify_handler({handler})
+llamaki.set_notify_handler({handler})
 ```
 
-Install the handler that every `maki.notify` call in the process goes
+Install the handler that every `llamaki.notify` call in the process goes
 through, in place of the default flash. Pass `nil` to put the default
 back.
 
 The handler runs on the Lua thread, so keep it short and hand real
-work to `maki.async.run`. If it raises an error, the error is logged
-and the notice falls back to `maki.ui.flash`, so the user still sees
+work to `llamaki.async.run`. If it raises an error, the error is logged
+and the notice falls back to `llamaki.ui.flash`, so the user still sees
 it. Unloading the plugin that installed the handler also restores the
 default.
 
@@ -334,25 +335,25 @@ default.
 **Example:**
 
 ```lua
-local Toast = require("maki.toast")
-maki.set_notify_handler(function(msg, level, opts)
+local Toast = require("llamaki.toast")
+llamaki.set_notify_handler(function(msg, level, opts)
   Toast.show(msg, { title = opts and opts.title, level = level })
 end)
 ```
 
 ---
 
-### `maki.deepcopy()` {#maki-deepcopy}
+### `llamaki.deepcopy()` {#llamaki-deepcopy}
 
 ```lua
-maki.deepcopy({orig}, {noref?})
+llamaki.deepcopy({orig}, {noref?})
 ```
 
 Copy {orig} and every table inside it, keeping each table's metatable.
 That is what lets a copied empty array still encode as `[]` instead of
 `{}`. Use it instead of a hand-rolled copy for anything you pass back to
-maki. Table keys are copied too. Functions, userdata (including
-`maki.NIL`) and other non-table values are shared, not copied.
+llamaki. Table keys are copied too. Functions, userdata (including
+`llamaki.NIL`) and other non-table values are shared, not copied.
 
 A table reachable twice is copied once, so shared references and cycles
 survive. Pass {noref} to copy such a table every time it is reached. That
@@ -368,32 +369,32 @@ is faster for trees, but a cycle then fails with an error.
 **Example:**
 
 ```lua
-local input = maki.json.decode('{"files": []}')
-local copy = maki.deepcopy(input)
+local input = llamaki.json.decode('{"files": []}')
+local copy = llamaki.deepcopy(input)
 copy.mode = "strict"
-print(maki.json.encode(copy)) -- {"files":[],"mode":"strict"}
+print(llamaki.json.encode(copy)) -- {"files":[],"mode":"strict"}
 ```
 
 ---
 
-### `maki.NIL` {#maki-NIL}
+### `llamaki.NIL` {#llamaki-NIL}
 
 ```lua
-maki.NIL
+llamaki.NIL
 ```
 
-`maki.NIL` is a value that stands for JSON null, like `vim.NIL`. `maki.json.decode` returns it for every null unless `luanil` says otherwise. Every conversion to JSON turns it back into null. So a decode, change, encode pass loses no key. It is truthy and not equal to nil, so test `x == maki.NIL` for null. Tool handler arguments and event payloads use nil instead. The one exception is `data.message` of `TurnComplete`, which has the shape `maki.session.messages` returns.
+`llamaki.NIL` is a value that stands for JSON null, like `vim.NIL`. `llamaki.json.decode` returns it for every null unless `luanil` says otherwise. Every conversion to JSON turns it back into null. So a decode, change, encode pass loses no key. It is truthy and not equal to nil, so test `x == llamaki.NIL` for null. Tool handler arguments and event payloads use nil instead. The one exception is `data.message` of `TurnComplete`, which has the shape `llamaki.session.messages` returns.
 
 **Example:**
 
 ```lua
-local t = maki.json.decode('{"a": null}')
-assert(t.a == maki.NIL)
-print(maki.json.encode(t)) -- {"a":null}
+local t = llamaki.json.decode('{"a": null}')
+assert(t.a == llamaki.NIL)
+print(llamaki.json.encode(t)) -- {"a":null}
 ```
 
 
-## maki.pack {#maki-pack}
+## llamaki-pack {#llamaki-pack}
 
 Declare global packages and inspect package state.
 
@@ -402,10 +403,10 @@ and is available in project config and packages.
 
 ---
 
-### `maki.pack.add()` {#maki-pack-add}
+### `llamaki.pack.add()` {#llamaki-pack-add}
 
 ```lua
-maki.pack.add({specs}, {opts?})
+llamaki.pack.add({specs}, {opts?})
 ```
 
 Declare global packages after the global `init.lua` finishes.
@@ -419,17 +420,17 @@ Declare global packages after the global `init.lua` finishes.
 **Example:**
 
 ```lua
-maki.pack.add({
+llamaki.pack.add({
   { src = "https://github.com/user/maki-goal", version = "main" },
 })
 ```
 
 ---
 
-### `maki.pack.get()` {#maki-pack-get}
+### `llamaki.pack.get()` {#llamaki-pack-get}
 
 ```lua
-maki.pack.get({names?}, {opts?})
+llamaki.pack.get({names?}, {opts?})
 ```
 
 Get package state without changing the installed set.
@@ -446,7 +447,7 @@ not yield, like a `table.sort` comparator or a metamethod.
   `active`, or nil plus an error when the pack lockfile cannot be read.
 
 
-## maki.api {#maki-api}
+## llamaki-api {#llamaki-api}
 
 Plugin registration. This is where you tell maki about your tools,
 slash commands, and prompt contributions.
@@ -455,16 +456,16 @@ Most plugins only need `register_tool` and maybe `register_prompt_hint`.
 Call these at the top level of your plugin file (during load).
 
 ```lua
-maki.api.register_tool({ name = "greet", ... })
-maki.api.register_prompt_hint({ slot = "tool_usage", content = "..." })
+llamaki.api.register_tool({ name = "greet", ... })
+llamaki.api.register_prompt_hint({ slot = "tool_usage", content = "..." })
 ```
 
 ---
 
-### `maki.api.register_tool()` {#maki-api-register_tool}
+### `llamaki.api.register_tool()` {#llamaki-api-register_tool}
 
 ```lua
-maki.api.register_tool({spec})
+llamaki.api.register_tool({spec})
 ```
 
 Register a new tool the agent can call. This is the main way plugins add
@@ -520,7 +521,7 @@ session's. `(nil, err)` outside a handler ctx, as in `start` and restore.
   - `describe` (`function`) Optional. Returns a custom description string for the current context.
   - `examples` (`table`) Optional. Array of example input objects for documentation.
   - `permission_scopes` (`string|function`) Field name in schema (string) or `function(input)` returning a list of path scopes that need write permission. Declaring it is what puts the tool in front of the permission prompt, and it requires `permission`.
-  - `permission` (`string|table`) The capability the tool reaches: "fs_read", "fs_write", "net", "run", or "env". Your plugin must hold it, and so must any plugin that pre-approves the tool, hooks it, or hands it to a session. Without `permission_scopes` the tool never prompts, the right declaration for read-only tools. Pass `{}` when the handler calls no guarded `maki` function and no other tool. Such a tool needs no grant and is free to hand to a session. It cannot have `permission_scopes` or `mutable_path`, and older maki versions refuse it, so set `min_maki_version`. Leaving `permission` out costs those plugins every permission except `agent` and `input`.
+  - `permission` (`string|table`) The capability the tool reaches: "fs_read", "fs_write", "net", "run", or "env". Your plugin must hold it, and so must any plugin that pre-approves the tool, hooks it, or hands it to a session. Without `permission_scopes` the tool never prompts, the right declaration for read-only tools. Pass `{}` when the handler calls no guarded `llamaki` function and no other tool. Such a tool needs no grant and is free to hand to a session. It cannot have `permission_scopes` or `mutable_path`, and older llamaki versions refuse it, so set `min_llamaki_version`. Leaving `permission` out costs those plugins every permission except `agent` and `input`.
   - `mutable_path` (`string`) Schema field name (type: string) for the primary path the tool writes. Required with `permission = "fs_write"`. Declaring it is what gets the tool, from the dispatcher and never from the handler: serialization of concurrent calls on that file, the stale-read rejection, the plan-mode block, and the permission boundary check.
   - `start_annotation` (`string|table`) Schema field used to annotate the start header with a count (string) or timeout (`{ field, kind="timeout" }`).
   - `needs_background` (`boolean`) Offer the tool only to a model that can move a call to the background itself: the main agent of a session where background tasks are on. Default: false. A schema property can set the same key to hide just that (optional) parameter. The choice is made when the session's tool list is built, and a call that names a hidden parameter still validates.
@@ -528,7 +529,7 @@ session's. `(nil, err)` outside a handler ctx, as in `start` and restore.
 **Example:**
 
 ```lua
-maki.api.register_tool({
+llamaki.api.register_tool({
   name = "word_count",
   description = "Count words in a file.",
   kind = "read",
@@ -550,10 +551,10 @@ maki.api.register_tool({
 
 ---
 
-### `maki.api.register_permission_rule()` {#maki-api-register_permission_rule}
+### `llamaki.api.register_permission_rule()` {#llamaki-api-register_permission_rule}
 
 ```lua
-maki.api.register_permission_rule({spec})
+llamaki.api.register_permission_rule({spec})
 ```
 
 Declare an agent permission rule for a native tool. Use it to pre-allow
@@ -591,7 +592,7 @@ rest of the plugin loads. Without the rule the call simply prompts.
 **Example:**
 
 ```lua
-maki.api.register_permission_rule({
+llamaki.api.register_permission_rule({
   tool = "write",
   scope = notes_dir .. "/**",
 })
@@ -599,10 +600,10 @@ maki.api.register_permission_rule({
 
 ---
 
-### `maki.api.register_command()` {#maki-api-register_command}
+### `llamaki.api.register_command()` {#llamaki-api-register_command}
 
 ```lua
-maki.api.register_command({spec})
+llamaki.api.register_command({spec})
 ```
 
 Register a slash-command that appears in the user input bar.
@@ -634,21 +635,21 @@ browsing memory files or toggling settings.
 **Example:**
 
 ```lua
-maki.api.register_command({
+llamaki.api.register_command({
   name = "/hello",
   description = "Say hello",
   handler = function()
-    maki.ui.flash("Hello from my plugin!")
+    llamaki.ui.flash("Hello from my plugin!")
   end,
 })
 ```
 
 ---
 
-### `maki.api.register_prompt_hint()` {#maki-api-register_prompt_hint}
+### `llamaki.api.register_prompt_hint()` {#llamaki-api-register_prompt_hint}
 
 ```lua
-maki.api.register_prompt_hint({spec})
+llamaki.api.register_prompt_hint({spec})
 ```
 
 Add a piece of text to an aggregate prompt slot. Multiple plugins can each
@@ -678,7 +679,7 @@ startup.
 **Example:**
 
 ```lua
-maki.api.register_prompt_hint({
+llamaki.api.register_prompt_hint({
   slot = "tool_usage",
   content = "- Prefer **grep** over reading entire files.",
 })
@@ -686,14 +687,14 @@ maki.api.register_prompt_hint({
 
 ---
 
-### `maki.api.register_options()` {#maki-api-register_options}
+### `llamaki.api.register_options()` {#llamaki-api-register_options}
 
 ```lua
-maki.api.register_options({spec})
+llamaki.api.register_options({spec})
 ```
 
 Declare the options your plugin accepts under `plugins.<name>` in
-`maki.setup`, and get back what the user set merged with your defaults.
+`llamaki.setup`, and get back what the user set merged with your defaults.
 Call it once, at the top level of your plugin file.
 
 An unknown key, a wrong type, or a value below `min` fails the plugin
@@ -713,7 +714,7 @@ fail the load too. The specs also feed the generated configuration docs.
 **Example:**
 
 ```lua
-local opts = maki.api.register_options({
+local opts = llamaki.api.register_options({
   timeout_secs = { default = 120, min = 5, desc = "Kill the command after this many seconds." },
   max_output_lines = { type = "integer", desc = "Override agent.max_output_lines for this tool." },
 })
@@ -721,10 +722,10 @@ local opts = maki.api.register_options({
 
 ---
 
-### `maki.api.set_prompt()` {#maki-api-set_prompt}
+### `llamaki.api.set_prompt()` {#llamaki-api-set_prompt}
 
 ```lua
-maki.api.set_prompt({spec})
+llamaki.api.set_prompt({spec})
 ```
 
 Replace a complete prompt or one named section. Section replacements
@@ -759,12 +760,12 @@ for explicit prompt targets.
 **Example:**
 
 ```lua
-maki.api.set_prompt({
+llamaki.api.set_prompt({
   prompt = "system",
   slot = "conventions",
   content = "State uncertainty and cite your evidence.",
 })
-maki.api.set_prompt({
+llamaki.api.set_prompt({
   prompt = "system",
   content = "You help analyse information.\n{{tool_usage}}",
 })
@@ -772,10 +773,10 @@ maki.api.set_prompt({
 
 ---
 
-### `maki.api.get_tools()` {#maki-api-get_tools}
+### `llamaki.api.get_tools()` {#llamaki-api-get_tools}
 
 ```lua
-maki.api.get_tools({opts?})
+llamaki.api.get_tools({opts?})
 ```
 
 Return a list of all registered tools. Useful for building UI that shows
@@ -796,7 +797,7 @@ Describe callbacks are not invoked (the static description is used).
 **Example:**
 
 ```lua
-local tools = maki.api.get_tools()
+local tools = llamaki.api.get_tools()
 for _, t in ipairs(tools) do
   print(t.name, t.enabled)
 end
@@ -804,10 +805,10 @@ end
 
 ---
 
-### `maki.api.get_tool()` {#maki-api-get_tool}
+### `llamaki.api.get_tool()` {#llamaki-api-get_tool}
 
 ```lua
-maki.api.get_tool({name})
+llamaki.api.get_tool({name})
 ```
 
 Look up a single tool by name. Returns its metadata table or nil if the
@@ -838,7 +839,7 @@ declared none (MCP tools and `tool_search` included).
 **Example:**
 
 ```lua
-local t = maki.api.get_tool("bash")
+local t = llamaki.api.get_tool("bash")
 if t then
   print("bash audiences:", table.concat(t.audiences, ", "))
 end
@@ -846,10 +847,10 @@ end
 
 ---
 
-### `maki.api.run_command()` {#maki-api-run_command}
+### `llamaki.api.run_command()` {#llamaki-api-run_command}
 
 ```lua
-maki.api.run_command({cmdline})
+llamaki.api.run_command({cmdline})
 ```
 
 Runs a slash command by name, exactly as typing it in the input would.
@@ -857,7 +858,7 @@ Works for built-ins, custom `/project:` and `/user:` commands, MCP
 prompts, and commands other plugins registered.
 
 Use it to alias a command you like under a name you prefer, instead of
-reimplementing what it does. See `maki.ui.action` for the same idea
+reimplementing what it does. See `llamaki.ui.action` for the same idea
 applied to keybound UI actions.
 
 Pass the whole command line, arguments included: `"/cd ~/src"`. The
@@ -883,13 +884,13 @@ lists what each one needs.
 
 ```lua
 -- /resume as an alias for the built-in session picker:
-maki.api.register_command({
+llamaki.api.register_command({
   name = "/resume",
   description = "Alias for /sessions",
   handler = function()
-    local ok, err = maki.api.run_command("/sessions")
+    local ok, err = llamaki.api.run_command("/sessions")
     if not ok then
-      maki.ui.flash("could not run /sessions: " .. err)
+      llamaki.ui.flash("could not run /sessions: " .. err)
     end
   end,
 })
@@ -897,10 +898,10 @@ maki.api.register_command({
 
 ---
 
-### `maki.api.create_autocmd()` {#maki-api-create_autocmd}
+### `llamaki.api.create_autocmd()` {#llamaki-api-create_autocmd}
 
 ```lua
-maki.api.create_autocmd({event}, {opts})
+llamaki.api.create_autocmd({event}, {opts})
 ```
 
 Listen for one or more events. Returns an id you can pass to
@@ -937,10 +938,10 @@ name the session now running or focused. What each event adds:
 - `"TurnComplete"`: `data.message` and `data.context_window`, plus
   `data.context_size` when the host knows it. Fires after each model
   response, before its tool calls run. `data.message` is that response,
-  shaped like a [`maki.session.messages`](#maki-session-messages) entry.
+  shaped like a [`llamaki.session.messages`](#llamaki-session-messages) entry.
   A subagent's response fires it too, with the subagent's own message
   and sizes and `data.id`, its task id. Pass that id as `task` to
-  `maki.session.notify` or `maki.session.request_compact`. Skip events
+  `llamaki.session.notify` or `llamaki.session.request_compact`. Skip events
   with an `id` to watch only the main context. A compaction's summary
   request fires it as well, with the summary as `data.message`. Nothing
   marks it as a summary, and it fires even when the summary comes back
@@ -952,14 +953,14 @@ name the session now running or focused. What each event adds:
   the text that replaced the history.
 - `"PlanReady"`: `data.path`, the absolute path of the plan file shown
   for review. Fires each time a changed plan is shown, see
-  `maki.plan.read`. Plan state is per session, so pass `data.session_id`
-  to `maki.plan.read`.
+  `llamaki.plan.read`. Plan state is per session, so pass `data.session_id`
+  to `llamaki.plan.read`.
 - `"SessionFocusChanged"`: `data.previous_session_id`, absent on the
   first focus at startup.
 - `"SessionStatusChanged"`: `data.status` (`"working"`, `"needs_input"`,
   or `"idle"`), `data.title` and `data.focused` (boolean). A
   `"needs_input"` session also has `data.attention`, as in
-  `maki.session.live()`. It fires when `status` or `attention` changes.
+  `llamaki.session.live()`. It fires when `status` or `attention` changes.
   So a permission prompt for another tool fires again with the same
   `"needs_input"`, and a prompt that reads the same does not. A session
   stays `"working"` while a background task it waits on still runs.
@@ -969,21 +970,21 @@ name the session now running or focused. What each event adds:
   directory, when `/cd` changes it.
 - `"TaskStatusChanged"`: `data.id`, `data.name`, and `data.status`
   (`"working"`, `"idle"`, `"done"`, `"error"`, or `"cancelled"`), when a subagent starts
-  or changes status. A task a plugin opened with `maki.agent.session`
+  or changes status. A task a plugin opened with `llamaki.agent.session`
   carries `data.plugin`, and `"idle"` is such a task between prompts. A
   task that comes back from disk already finished stays quiet, so
   reloading a session does not replay old tasks.
 - `"TaskStopped"`: `data.id`, when the user stops a task with Esc in its
-  tab or through `maki.task.stop`. A plugin task carries `data.plugin`,
-  and by then it is already gone from `maki.agent.list()`.
+  tab or through `llamaki.task.stop`. A plugin task carries `data.plugin`,
+  and by then it is already gone from `llamaki.agent.list()`.
   `"TaskStatusChanged"` compares tasks once per frame, so it can miss a
   task that opened and stopped in the same frame. This event never does,
   so an owner can rely on it to drop work it still has queued.
 - `"TaskFocusChanged"`: `data.id`, the task now on screen (`"main"` or a
   subagent's id, what `ctx:task_id()` reports inside a tool). Fires for
-  the chat cycling keys, `maki.task.focus`, and a session switch that
+  the chat cycling keys, `llamaki.task.focus`, and a session switch that
   lands on another task.
-- `"ModelChanged"`: `data.model` in the shape `maki.model.get` returns,
+- `"ModelChanged"`: `data.model` in the shape `llamaki.model.get` returns,
   plus `data.previous_spec`. Picking the model already in use stays
   quiet, and so does startup.
 - `"JobStart"`, `"JobExit"`: session-owned jobs (`scope = { session =
@@ -994,25 +995,25 @@ name the session now running or focused. What each event adds:
   A killed job exits with `-1`, and an unnamed job has no `data.name`.
 - `"InputChanged"`: `data.text`, `data.cursor`, `data.anchor`,
   `data.version` and `data.session_id`, as
-  [`maki.ui.input`](#maki-ui-input) reports them. `data.cursor_only` is
+  [`llamaki.ui.input`](#llamaki-ui-input) reports them. `data.cursor_only` is
   true when only the cursor or the selection moved. `data.source` names
-  the plugin whose `maki.ui.input_edit` made the only change since the
+  the plugin whose `llamaki.ui.input_edit` made the only change since the
   last `"InputChanged"`, and is nil otherwise, so a handler can skip its
   own edits. A package goes by its
   [package name](/docs/packages/#install-from-git), and `init.lua` code
   by `"global/init.lua"` or `"project/init.lua"`. Fires at most once per
   screen redraw, and again for the input of a tab that takes focus.
   [Marks](#input-marks) alone do not fire it, so a handler can call
-  `maki.ui.input_decorate` without looping.
+  `llamaki.ui.input_decorate` without looping.
 - `"ModeChanged"`: `data.old_mode` and `data.new_mode`, each `"n"` or
-  `"i"`. Fires whenever `maki.fn.mode()` changes: on `maki.ui.set_mode`,
+  `"i"`. Fires whenever `llamaki.fn.mode()` changes: on `llamaki.ui.set_mode`,
   and when the chat input gains or loses the keyboard, as when a picker
   opens. Use it to draw a mode indicator. Like `"InputChanged"`, it fires
   only with a UI.
 - `"FileIndexReady"`: `data.root`, the absolute directory that was
   walked, `data.files`, how many paths the walk left, and `data.crashed`
   and `data.truncated`, the two ways that list is not the whole tree.
-  Fires once per walk that ends, whatever `maki.fs.fuzzy_files` or the
+  Fires once per walk that ends, whatever `llamaki.fs.fuzzy_files` or the
   `Ctrl+S` picker started it, so a plugin ranking files asks again
   instead of polling. A walk cancelled before it ended stays quiet.
   `data.root` is absent for a directory with no UTF-8 spelling, and so is
@@ -1033,7 +1034,7 @@ events. `"TurnEnd"` fires once per turn of the main session. A manual
 `/compact` fires no `"TurnEnd"`.
 
 Drivers are not all caught up. `"TurnStart"` and `"PlanReady"` come from
-`maki-ui` only. `maki-acp` runs the agent on its own loop and does not
+`llamaki-ui` only. `llamaki-acp` runs the agent on its own loop and does not
 call the dispatcher yet, so plugins loaded under ACP receive no turn
 events. Everything else fires under `maki -p` and sdk mode as well.
 
@@ -1047,9 +1048,9 @@ rebuilding the plugin host, and the session carries on in the new one),
 `"completed"` (a headless run finished).
 
 On `"shutdown"`, `"reload"`, `"replaced"`, and `"completed"` the host is
-already tearing down, so the UI is detached (`maki.fn` roundtrips fail
+already tearing down, so the UI is detached (`llamaki.fn` roundtrips fail
 right away) and every handler shares one grace period. `data.deadline_ms`
-is how much of it is left at dispatch, so write state out with `maki.fs`
+is how much of it is left at dispatch, so write state out with `llamaki.fs`
 and do not park. On the other reasons nothing waits and `data.deadline_ms`
 is nil.
 
@@ -1073,7 +1074,7 @@ them there (`jobwait`) or hand them to a session
 **Example:**
 
 ```lua
-local id = maki.api.create_autocmd("TurnEnd", {
+local id = llamaki.api.create_autocmd("TurnEnd", {
   callback = function(ev)
     print("turn ended: " .. ev.event)
   end,
@@ -1082,10 +1083,10 @@ local id = maki.api.create_autocmd("TurnEnd", {
 
 ---
 
-### `maki.api.del_autocmd()` {#maki-api-del_autocmd}
+### `llamaki.api.del_autocmd()` {#llamaki-api-del_autocmd}
 
 ```lua
-maki.api.del_autocmd({id})
+llamaki.api.del_autocmd({id})
 ```
 
 Remove a previously registered autocmd. Does nothing if the {id}
@@ -1098,15 +1099,15 @@ does not exist.
 **Example:**
 
 ```lua
-maki.api.del_autocmd(id)
+llamaki.api.del_autocmd(id)
 ```
 
 ---
 
-### `maki.api.exec_autocmds()` {#maki-api-exec_autocmds}
+### `llamaki.api.exec_autocmds()` {#llamaki-api-exec_autocmds}
 
 ```lua
-maki.api.exec_autocmds({event}, {opts?})
+llamaki.api.exec_autocmds({event}, {opts?})
 ```
 
 Fire one or more events manually. Every matching autocmd callback
@@ -1124,7 +1125,7 @@ A handler may suspend, so this call may too.
 **Example:**
 
 ```lua
-maki.api.exec_autocmds("MyEvent", {
+llamaki.api.exec_autocmds("MyEvent", {
   pattern = "init",
   data = { msg = "hello" },
 })
@@ -1132,13 +1133,13 @@ maki.api.exec_autocmds("MyEvent", {
 
 ---
 
-### `maki.api.register_action()` {#maki-api-register_action}
+### `llamaki.api.register_action()` {#llamaki-api-register_action}
 
 ```lua
-maki.api.register_action({name}, {callback}, {opts?})
+llamaki.api.register_action({name}, {callback}, {opts?})
 ```
 
-Registers {callback} as an action that `maki.ui.action` runs. This is
+Registers {callback} as an action that `llamaki.ui.action` runs. This is
 how a user's `init.lua` reaches your plugin, since `require` only sees
 the calling plugin's own files.
 
@@ -1149,7 +1150,7 @@ the global or project `init.lua` the prefix is `user`, like
 plugin can replace the ones a user's keys call.
 
 The callback runs as your plugin, inside the caller's key handler, and
-`maki.ui.action` returns its value. Return `true` when it handled the
+`llamaki.ui.action` returns its value. Return `true` when it handled the
 request, and `false` or nothing so the caller can try something else.
 Registering a name again replaces the callback, and the action goes away
 when your plugin unloads. When both `init.lua` files register a name, the
@@ -1186,13 +1187,13 @@ when {name} is empty or has a `.`.
 - `{callback}` (`function`) Called with no arguments. Return `true` when handled.
 - `{opts?}` (`table|nil`) `{ capability = { "fs_read", ... } }`: what a caller must hold. Default: every permission your plugin holds.
 
-**Returns:** (`string`) The full name to pass to `maki.ui.action`, like `"completion.accept"`.
+**Returns:** (`string`) The full name to pass to `llamaki.ui.action`, like `"completion.accept"`.
 
 **Example:**
 
 ```lua
 -- Writes a file path into the input, so a caller must hold what that takes:
-maki.api.register_action("accept", function()
+llamaki.api.register_action("accept", function()
   if not Menu.open() then return false end
   Menu.accept()
   return true
@@ -1201,10 +1202,10 @@ end, { capability = { "fs_read", "input", "session_read", "agent", "session_writ
 
 ---
 
-### `maki.api.declare_slot()` {#maki-api-declare_slot}
+### `llamaki.api.declare_slot()` {#llamaki-api-declare_slot}
 
 ```lua
-maki.api.declare_slot({name}, {default}, {opts?})
+llamaki.api.declare_slot({name}, {default}, {opts?})
 ```
 
 Create a named extension point owned by your plugin. You provide a
@@ -1226,8 +1227,8 @@ which the host fires itself.
 The name stays yours across an unload: nobody else can take it over, or
 re-declare it cheaper, while maki runs.
 
-The chain is async: the default and every layer may park (`maki.fs.*`,
-`maki.fn.jobwait`, `maki.agent.call_tool`, ...), and so does the
+The chain is async: the default and every layer may park (`llamaki.fs.*`,
+`llamaki.fn.jobwait`, `llamaki.agent.call_tool`, ...), and so does the
 returned callable. Call it from a tool handler, a command, or an
 autocmd, rather than from a `header` or `restore` function, which
 cannot wait. The chain runs in your task, so cancelling the caller
@@ -1245,7 +1246,7 @@ cancels the layers it is waiting on.
 
 ```lua
 -- anyone may layer this one: it only uppercases the text it is given
-local render = maki.api.declare_slot("myplugin.render", function(text)
+local render = llamaki.api.declare_slot("myplugin.render", function(text)
   return text:upper()
 end, { capability = {} })
 print(render("hello")) -- HELLO
@@ -1253,10 +1254,10 @@ print(render("hello")) -- HELLO
 
 ---
 
-### `maki.api.set_slot()` {#maki-api-set_slot}
+### `llamaki.api.set_slot()` {#llamaki-api-set_slot}
 
 ```lua
-maki.api.set_slot({name}, {wrapper})
+llamaki.api.set_slot({name}, {wrapper})
 ```
 
 Add a layer around an existing (or future) slot. Layers wrap the
@@ -1277,7 +1278,7 @@ first and sees the value before the others do.
 Maki fires two slots around the plan form, both with
 `ev = { path, session }`. `ui.plan_form.actions` asks for the form's
 menu, and `ui.plan_form` asks whether the form opens at all. Both are
-documented under [maki.plan](/docs/lua-api/#maki-plan).
+documented under [llamaki.plan](/docs/lua-api/#llamaki-plan).
 
 Maki fires two slots per tool itself: `tool.<name>.input` before
 permissions look at the call, and `tool.<name>.output` on the text it
@@ -1311,7 +1312,7 @@ you declared yourself is free. Like the `tool.*` slots, this is decided
 when the chain fires: the call skips a layer that is not entitled and
 carries on, and a reload that changes what you hold takes effect on the
 next call. A layer set inside an
-[action](#maki-api-register_action) callback is weighed against the
+[action](#llamaki-api-register_action) callback is weighed against the
 action's price too.
 
 **Parameters:**
@@ -1322,17 +1323,17 @@ action's price too.
 **Example:**
 
 ```lua
-maki.api.set_slot("myplugin.render", function(prev, text)
+llamaki.api.set_slot("myplugin.render", function(prev, text)
   return prev("[" .. text .. "]")
 end)
 ```
 
 ---
 
-### `maki.api.get_slots()` {#maki-api-get_slots}
+### `llamaki.api.get_slots()` {#llamaki-api-get_slots}
 
 ```lua
-maki.api.get_slots()
+llamaki.api.get_slots()
 ```
 
 List all known slots and their current state. Useful for debugging
@@ -1347,13 +1348,13 @@ permission.
 **Example:**
 
 ```lua
-for name, info in pairs(maki.api.get_slots()) do
+for name, info in pairs(llamaki.api.get_slots()) do
   print(name, info.owner, info.declared)
 end
 ```
 
 
-## maki.plan {#maki-plan}
+## llamaki-plan {#llamaki-plan}
 
 Plan-mode surface for plugins.
 
@@ -1384,34 +1385,34 @@ Unloading your plugin hands the form back and reaps its row handlers.
 
 ```lua
 -- A row of your own, next to the built-in ones:
-maki.api.set_slot("ui.plan_form.actions", function(prev, ev)
+llamaki.api.set_slot("ui.plan_form.actions", function(prev, ev)
   local rows = prev(ev)
   table.insert(rows, {
     id = "commit_and_implement",
     label = "Commit and implement",
     desc = "Commit the plan file first, then implement it",
     handler = function(opts)
-      maki.fn.system({ "git", "commit", "-am", "plan" })
-      maki.session.set_mode("build", { session = opts.session })
-      maki.session.prompt("Implement " .. opts.path, { session = opts.session })
+      llamaki.fn.system({ "git", "commit", "-am", "plan" })
+      llamaki.session.set_mode("build", { session = opts.session })
+      llamaki.session.prompt("Implement " .. opts.path, { session = opts.session })
     end,
   })
   return rows
 end)
 
 -- Render the plan yourself for as long as this plugin is loaded:
-maki.api.set_slot("ui.plan_form", function(prev, ev)
-  local plan = maki.plan.read({ session = ev.session })
+llamaki.api.set_slot("ui.plan_form", function(prev, ev)
+  local plan = llamaki.plan.read({ session = ev.session })
   return false
 end)
 ```
 
 ---
 
-### `maki.plan.read()` {#maki-plan-read}
+### `llamaki.plan.read()` {#llamaki-plan-read}
 
 ```lua
-maki.plan.read({opts?})
+llamaki.plan.read({opts?})
 ```
 
 Read the current plan state. Returns `{ mode, path, content, ready }`:
@@ -1435,14 +1436,14 @@ Requires the `session_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local plan, err = maki.plan.read({ session = id })
+local plan, err = llamaki.plan.read({ session = id })
 if plan and plan.ready then
   print(plan.path, plan.content)
 end
 ```
 
 
-## maki.agent {#maki-agent}
+## llamaki-agent {#llamaki-agent}
 
 Subagent primitives for plugins that need to talk to an LLM.
 
@@ -1454,8 +1455,8 @@ Policy like retries, validation, and concurrency lives in the calling
 plugin, not here.
 
 ```lua
-local tools = maki.agent.tools(ctx, { audience = "general_sub" })
-local sess = maki.agent.session(ctx, {
+local tools = llamaki.agent.tools(ctx, { audience = "general_sub" })
+local sess = llamaki.agent.session(ctx, {
   system = "You are a helpful assistant.",
   tools = tools,
 })
@@ -1476,15 +1477,15 @@ local tasks, failing = {}, {}
 
 local function start(sid)
   if tasks[sid] then return end
-  tasks[sid] = maki.async.spawn(function()
+  tasks[sid] = llamaki.async.spawn(function()
     while true do
-      maki.async.sleep(5 * 60 * 1000)
+      llamaki.async.sleep(5 * 60 * 1000)
       -- Prompts are denied here, so this needs an allow rule like `gh run list *`.
-      local sess = maki.agent.session({
+      local sess = llamaki.agent.session({
         session = sid,
         name = "ci-monitor",
         system = "Run `gh run list -L 3`. Reply exactly OK if all runs passed, else a 3-line failure summary.",
-        tools = (maki.agent.tools({ session = sid, audience = "general_sub", only = { "bash" } })),
+        tools = (llamaki.agent.tools({ session = sid, audience = "general_sub", only = { "bash" } })),
       })
       -- nil once the chat session is gone. SessionEnd below stops the loop.
       if sess then
@@ -1495,17 +1496,17 @@ local function start(sid)
           failing[sid] = nil
         elseif text and text ~= "" and not failing[sid] then
           failing[sid] = true
-          maki.session.notify("[ci-monitor] " .. text, { session = sid, wake = true })
+          llamaki.session.notify("[ci-monitor] " .. text, { session = sid, wake = true })
         end
       end
     end
   end)
 end
 
-maki.api.create_autocmd("SessionFocusChanged", {
+llamaki.api.create_autocmd("SessionFocusChanged", {
   callback = function(ev) start(ev.data.session_id) end,
 })
-maki.api.create_autocmd("SessionEnd", {
+llamaki.api.create_autocmd("SessionEnd", {
   callback = function(ev)
     local sid = ev.data.session_id
     if tasks[sid] then tasks[sid]:cancel() end
@@ -1516,10 +1517,10 @@ maki.api.create_autocmd("SessionEnd", {
 
 ---
 
-### `maki.agent.resolve_model()` {#maki-agent-resolve_model}
+### `llamaki.agent.resolve_model()` {#llamaki-agent-resolve_model}
 
 ```lua
-maki.agent.resolve_model({ctx}, {opts?})
+llamaki.agent.resolve_model({ctx}, {opts?})
 ```
 
 Look up the model that the current agent is using, or pick a cheaper one.
@@ -1549,17 +1550,17 @@ assigned model no longer resolves, you get an error instead of another model.
 **Example:**
 
 ```lua
-local model, err = maki.agent.resolve_model(ctx, { tier = "fast" })
+local model, err = llamaki.agent.resolve_model(ctx, { tier = "fast" })
 if err then error(err) end
 print(model.spec, model.tier)
 ```
 
 ---
 
-### `maki.agent.system_prompt()` {#maki-agent-system_prompt}
+### `llamaki.agent.system_prompt()` {#llamaki-agent-system_prompt}
 
 ```lua
-maki.agent.system_prompt({ctx}, {opts})
+llamaki.agent.system_prompt({ctx}, {opts})
 ```
 
 Build a system prompt from the parent's resolved prompt catalogue.
@@ -1588,7 +1589,7 @@ prompt for a subagent session.
 **Example:**
 
 ```lua
-local prompt, err = maki.agent.system_prompt(ctx, {
+local prompt, err = llamaki.agent.system_prompt(ctx, {
   prompt_id = "research",
   instructions = true,
   tools = tool_defs,
@@ -1598,19 +1599,19 @@ if err then error(err) end
 
 ---
 
-### `maki.agent.tools()` {#maki-agent-tools}
+### `llamaki.agent.tools()` {#llamaki-agent-tools}
 
 ```lua
-maki.agent.tools({ctx}, {opts?})
+llamaki.agent.tools({ctx}, {opts?})
 ```
 
 Get the list of tool definitions for a given audience. Pass the result
-straight into `maki.agent.session()` or use it to inspect what tools are
+straight into `llamaki.agent.session()` or use it to inspect what tools are
 available.
 
-A session costs what its tools reach (see `maki.agent.session`). To keep
+A session costs what its tools reach (see `llamaki.agent.session`). To keep
 only tools the plugin can pay for, filter on each tool's `permission`
-from `maki.api.get_tool`, as the example does.
+from `llamaki.api.get_tool`, as the example does.
 
 Without a `ctx`, pass `session = id` in `opts` to get the tools a
 background session of that chat would have.
@@ -1638,7 +1639,7 @@ background session of that chat would have.
 **Example:**
 
 ```lua
-local defs, err = maki.agent.tools(ctx, {
+local defs, err = llamaki.agent.tools(ctx, {
   audience = "general_sub",
   except = { "bash", "write" },
 })
@@ -1650,7 +1651,7 @@ print(#defs .. " tools available")
 local held = { fs_read = true, net = true }
 local affordable = {}
 for _, def in ipairs(defs) do
-  local perms = maki.api.get_tool(def.name).permission
+  local perms = llamaki.api.get_tool(def.name).permission
   local ok = perms ~= nil
   for _, p in ipairs(perms or {}) do
     ok = ok and held[p] == true
@@ -1661,16 +1662,16 @@ end
 
 ---
 
-### `maki.agent.callable_tools()` {#maki-agent-callable_tools}
+### `llamaki.agent.callable_tools()` {#llamaki-agent-callable_tools}
 
 ```lua
-maki.agent.callable_tools({ctx})
+llamaki.agent.callable_tools({ctx})
 ```
 
 Every tool name this context can dispatch: registry tools, MCP tools
 (deferred ones included), host tools (ACP client tools, a subagent's
 `structured_output`) and `tool_search`. Reach for it when you expose tools
-inside a sandbox and need the names to bind. `maki.api.get_tools()` covers
+inside a sandbox and need the names to bind. `llamaki.api.get_tools()` covers
 the registry alone and has no view of the session.
 
 The list already accounts for this session's audience, the config's
@@ -1694,7 +1695,7 @@ than the shadowed one's.
 **Example:**
 
 ```lua
-local tools, err = maki.agent.callable_tools(ctx)
+local tools, err = llamaki.agent.callable_tools(ctx)
 if err then error(err) end
 for _, t in ipairs(tools) do
   print(t.source, t.alias or t.name)
@@ -1703,10 +1704,10 @@ end
 
 ---
 
-### `maki.agent.call_tool()` {#maki-agent-call_tool}
+### `llamaki.agent.call_tool()` {#llamaki-agent-call_tool}
 
 ```lua
-maki.agent.call_tool({ctx}, {name}, {input}, {opts?})
+llamaki.agent.call_tool({ctx}, {name}, {input}, {opts?})
 ```
 
 Run a tool by name and wait for the result. This is how you call built-in
@@ -1749,7 +1750,7 @@ through optional callbacks while the tool runs.
 **Example:**
 
 ```lua
-local out, err = maki.agent.call_tool(ctx, "bash", {
+local out, err = llamaki.agent.call_tool(ctx, "bash", {
   command = "ls -la",
   timeout = 10,
 })
@@ -1759,10 +1760,10 @@ print(out)
 
 ---
 
-### `maki.agent.session()` {#maki-agent-session}
+### `llamaki.agent.session()` {#llamaki-agent-session}
 
 ```lua
-maki.agent.session({ctx}, {opts?})
+llamaki.agent.session({ctx}, {opts?})
 ```
 
 Create a new subagent session. The session inherits the parent model and
@@ -1772,10 +1773,10 @@ you can send messages to with `:prompt()`.
 This is the main way to spin up a sub-conversation with its own history
 and tool set.
 
-Without a `ctx`, `maki.agent.session({ session = id, ... })` opens a
+Without a `ctx`, `llamaki.agent.session({ session = id, ... })` opens a
 background session. It borrows the model, permissions and MCP of the live
 chat session `id` and is not tied to any turn. Call it and its `:prompt()`
-from a task: a `maki.async.spawn` task, an autocmd callback or a tool
+from a task: a `llamaki.async.spawn` task, an autocmd callback or a tool
 handler. This form needs the `agent` plugin permission.
 
 Nobody can answer its permission prompts, so a call that would prompt is
@@ -1793,26 +1794,26 @@ YOLO, allow rules and background sessions skip the prompt. Each tool costs:
 - No declaration (`batch`, `code_execution`), or `mcp = true` on a chat
   with MCP servers: every permission except `agent` and `input`.
 
-Look a tool up with `maki.api.get_tool` or on the [Tools](/docs/tools/)
+Look a tool up with `llamaki.api.get_tool` or on the [Tools](/docs/tools/)
 page. If the plugin cannot pay, the error names each tool it cannot pay
 for and the `except` list that leaves them out. The bundled `task` plugin
 hands over the whole chat, so it holds every permission.
 
 `scope` sets the lifetime. `"task"`, the default, ends the session with
 the task that opened it: an autocmd callback when it returns, a tool
-handler with its tool call, a `maki.async.spawn` task when it finishes.
+handler with its tool call, a `llamaki.async.spawn` task when it finishes.
 `"session"` outlives the task. Both end at `:close()`, when the chat
 session ends (`/new`, closing the tab) and when the plugin unloads
 (`/reload`). Turn ends, Esc and rewinds leave it alone. Esc on a tool
 call still cancels a prompt that the tool's handler is waiting on.
 
-A polling monitor opens one per round inside a `maki.async.spawn` loop.
+A polling monitor opens one per round inside a `llamaki.async.spawn` loop.
 An event-driven one opens once with `scope = "session"`, keeps the handle
 and prompts it from autocmd callbacks.
 
 Opened by chat session id, it shows up in that chat as a task owned by
 the plugin as soon as it opens: a transcript tab, a `plugin` field in
-`/tasks` and `maki.task.list()`, `"idle"` before and between prompts, and
+`/tasks` and `llamaki.task.list()`, `"idle"` before and between prompts, and
 its spend in the chat's totals after each turn. Esc in its tab or Ctrl+S in
 `/tasks` closes it, and the pending `:prompt()` returns `"stopped by user"`
 rather than `"cancelled"`, so a loop can tell the user's stop from its own
@@ -1822,7 +1823,7 @@ monitor silently, a denial reaches the plugin as an error it can handle.
 Setting `plugins.<name>.enabled = false` stops a plugin's monitors from
 the next `/reload`. Under `maki -p` and ACP there is no live chat
 session, so opening one fails with "session not live". The
-[maki.agent](#maki-agent) overview has a full monitor.
+[llamaki.agent](#llamaki-agent) overview has a full monitor.
 
 **Parameters:**
 
@@ -1853,13 +1854,13 @@ session, so opening one fails with "session not live". The
     setting if omitted, and is capped at it otherwise.
   - `fast` (`boolean?`) use fast mode. Inherits parent setting if omitted.
 
-**Returns:** ([`Session?`](#maki-agent-Session), `string?`) Session handle, or `(nil, err)` on failure.
+**Returns:** ([`Session?`](#llamaki-agent-Session), `string?`) Session handle, or `(nil, err)` on failure.
 
 **Example:**
 
 ```lua
-local tools = maki.agent.tools(ctx, { audience = "general_sub" })
-local sess, err = maki.agent.session(ctx, {
+local tools = llamaki.agent.tools(ctx, { audience = "general_sub" })
+local sess, err = llamaki.agent.session(ctx, {
   system = "You are a research assistant.",
   tools = tools,
   name = "researcher",
@@ -1874,14 +1875,14 @@ if prompt_err then error(prompt_err) end
 
 ---
 
-### `maki.agent.list()` {#maki-agent-list}
+### `llamaki.agent.list()` {#llamaki-agent-list}
 
 ```lua
-maki.agent.list({opts})
+llamaki.agent.list({opts})
 ```
 
 List the sessions plugins opened on a chat session without a `ctx`, see
-[maki.agent.session](#maki-agent-session).
+[llamaki.agent.session](#llamaki-agent-session).
 
 Each entry has these fields:
 - `id` (`string`) Session id.
@@ -1904,17 +1905,17 @@ Each entry has these fields:
 **Example:**
 
 ```lua
-for _, s in ipairs(maki.agent.list({ session = id })) do
+for _, s in ipairs(llamaki.agent.list({ session = id })) do
   print(s.plugin, s.name, s.status, os.time() - s.started_at)
 end
 ```
 
 
-## maki.agent.Session {#maki-agent-Session}
+## llamaki-agent-Session {#llamaki-agent-Session}
 
 A subagent session with its own conversation history.
 
-Create one with `maki.agent.session()`, then send messages with
+Create one with `llamaki.agent.session()`, then send messages with
 `:prompt()`. The session remembers previous turns, so you can have
 a multi-step conversation. `:send()` nudges a prompt that is still
 running.
@@ -2008,7 +2009,7 @@ closes is dropped.
 ```lua
 -- From another task, while `sess:prompt()` is still running.
 local ok, err = sess:send("New finding: the bug is in parser.rs, focus there.")
-if not ok then maki.log.warn(err) end
+if not ok then llamaki.log.warn(err) end
 -- Stop a subagent heading the wrong way, mid tool call.
 sess:send("Stop, the bug is in lexer.rs, not parser.rs.", { interrupt = true })
 ```
@@ -2046,13 +2047,13 @@ Session:id()
 ```
 
 The task id of this session. A session opened by chat session id goes by
-this id in `maki.task.list()` and the `"TaskStopped"` event, so a plugin
+this id in `llamaki.task.list()` and the `"TaskStopped"` event, so a plugin
 can tell which of those are its own.
 
 **Returns:** (`string`) Session task id.
 
 
-## maki.async {#maki-async}
+## llamaki-async {#llamaki-async}
 
 Tools for running things concurrently in Lua plugins.
 
@@ -2062,7 +2063,7 @@ functions at once, and `semaphore` limits how many. `await` and `wrap`
 turn callback APIs into coroutine calls.
 
 ```lua
-local results = maki.async.gather({
+local results = llamaki.async.gather({
   function() return fetch("a.txt") end,
   function() return fetch("b.txt") end,
 })
@@ -2070,17 +2071,17 @@ local results = maki.async.gather({
 
 ---
 
-### `maki.async.run()` {#maki-async-run}
+### `llamaki.async.run()` {#llamaki-async-run}
 
 ```lua
-maki.async.run({fn}, {on_finish?})
+llamaki.async.run({fn}, {on_finish?})
 ```
 
 Start {fn} as a background task without waiting for it. Pass
 {on_finish} to get the result. The task stops when its caller ends, or
 after 60 seconds. A tool handler's task can outlive the reply: it runs
 until the turn ends, or until the call is stopped if it was moved to the
-background. For work that outlives the caller, use `maki.async.spawn`.
+background. For work that outlives the caller, use `llamaki.async.spawn`.
 
 **Parameters:**
 
@@ -2090,7 +2091,7 @@ background. For work that outlives the caller, use `maki.async.spawn`.
 **Example:**
 
 ```lua
-maki.async.run(function()
+llamaki.async.run(function()
   local data = expensive_fetch()
   process(data)
 end)
@@ -2098,10 +2099,10 @@ end)
 
 ---
 
-### `maki.async.spawn()` {#maki-async-spawn}
+### `llamaki.async.spawn()` {#llamaki-async-spawn}
 
 ```lua
-maki.async.spawn({fn})
+llamaki.async.spawn({fn})
 ```
 
 Run {fn} in a task that lives as long as your plugin, such as a
@@ -2116,20 +2117,20 @@ Spawned at the top level of a plugin file, it starts after the plugin
 loads. It does not keep maki alive: `maki -p` drops it on exit.
 
 Code that runs 5 seconds without yielding is still stopped. See
-`maki.async.sleep`.
+`llamaki.async.sleep`.
 
 **Parameters:**
 
 - `{fn}` (`function`) Zero-argument function to run.
 
-**Returns:** ([`maki.async.Task`](#maki-async-Task)) Handle with `:cancel()`.
+**Returns:** ([`llamaki.async.Task`](#llamaki-async-Task)) Handle with `:cancel()`.
 
 **Example:**
 
 ```lua
-local task = maki.async.spawn(function()
+local task = llamaki.async.spawn(function()
   while true do
-    maki.async.sleep(2000)
+    llamaki.async.sleep(2000)
     report()
   end
 end)
@@ -2139,10 +2140,10 @@ task:cancel()
 
 ---
 
-### `maki.async.sleep()` {#maki-async-sleep}
+### `llamaki.async.sleep()` {#llamaki-async-sleep}
 
 ```lua
-maki.async.sleep({ms})
+llamaki.async.sleep({ms})
 ```
 
 Suspend the calling task for {ms} milliseconds. Other tasks and the UI
@@ -2152,9 +2153,9 @@ All plugins share one Lua thread. Code that runs for 5 seconds without
 yielding is stopped with an error. `sleep(0)` lets every other ready
 task run once, then returns. Call it periodically in long loops.
 
-A repeating timer is a sleep loop inside `maki.async.spawn`. For a
+A repeating timer is a sleep loop inside `llamaki.async.spawn`. For a
 one-shot timer that outlives the tool call, such as a toast that
-dismisses itself, use `maki.defer_fn`.
+dismisses itself, use `llamaki.defer_fn`.
 
 **Parameters:**
 
@@ -2163,17 +2164,17 @@ dismisses itself, use `maki.defer_fn`.
 **Example:**
 
 ```lua
-maki.async.spawn(function()
+llamaki.async.spawn(function()
   while true do
     poll()
-    maki.async.sleep(5000)
+    llamaki.async.sleep(5000)
   end
 end)
 
 -- A long loop that keeps the rest of maki responsive:
 for i, line in ipairs(lines) do
   if i % 1000 == 0 then
-    maki.async.sleep(0)
+    llamaki.async.sleep(0)
   end
   process(line)
 end
@@ -2181,10 +2182,10 @@ end
 
 ---
 
-### `maki.async.await()` {#maki-async-await}
+### `llamaki.async.await()` {#llamaki-async-await}
 
 ```lua
-maki.async.await({argc}, {fn}, {...})
+llamaki.async.await({argc}, {fn}, {...})
 ```
 
 Turn a callback-based function into a normal call you can use in a coroutine. It calls `fn(..., callback)`, inserting the callback at position {argc}, then suspends your coroutine until the callback fires. You get back whatever the callback was called with.
@@ -2200,18 +2201,18 @@ Turn a callback-based function into a normal call you can use in a coroutine. It
 **Example:**
 
 ```lua
-local result = maki.async.await(2, http.get, url)
+local result = llamaki.async.await(2, http.get, url)
 ```
 
 ---
 
-### `maki.async.wrap()` {#maki-async-wrap}
+### `llamaki.async.wrap()` {#llamaki-async-wrap}
 
 ```lua
-maki.async.wrap({argc}, {fn})
+llamaki.async.wrap({argc}, {fn})
 ```
 
-Create a coroutine-friendly wrapper around a callback-based function. The wrapper calls `maki.async.await` for you, so you can use the result like a normal function call.
+Create a coroutine-friendly wrapper around a callback-based function. The wrapper calls `llamaki.async.await` for you, so you can use the result like a normal function call.
 
 **Parameters:**
 
@@ -2223,16 +2224,16 @@ Create a coroutine-friendly wrapper around a callback-based function. The wrappe
 **Example:**
 
 ```lua
-local get = maki.async.wrap(2, http.get)
+local get = llamaki.async.wrap(2, http.get)
 local body = get(url)
 ```
 
 ---
 
-### `maki.async.join()` {#maki-async-join}
+### `llamaki.async.join()` {#llamaki-async-join}
 
 ```lua
-maki.async.join({max_jobs}, {fns})
+llamaki.async.join({max_jobs}, {fns})
 ```
 
 Run all functions in {fns} with at most {max_jobs} going at once. Waits until every function has finished. Unlike `gather`, this does not return individual results.
@@ -2245,7 +2246,7 @@ Run all functions in {fns} with at most {max_jobs} going at once. Waits until ev
 **Example:**
 
 ```lua
-maki.async.join(4, {
+llamaki.async.join(4, {
   function() process(files[1]) end,
   function() process(files[2]) end,
   function() process(files[3]) end,
@@ -2254,10 +2255,10 @@ maki.async.join(4, {
 
 ---
 
-### `maki.async.gather()` {#maki-async-gather}
+### `llamaki.async.gather()` {#llamaki-async-gather}
 
 ```lua
-maki.async.gather({fns})
+llamaki.async.gather({fns})
 ```
 
 Run all functions in {fns} at the same time and collect their results.
@@ -2276,7 +2277,7 @@ Each entry in the result array has `ok` (boolean), and either `value`
 **Example:**
 
 ```lua
-local results = maki.async.gather({
+local results = llamaki.async.gather({
   function() return fetch("a.txt") end,
   function() return fetch("b.txt") end,
 })
@@ -2287,10 +2288,10 @@ end
 
 ---
 
-### `maki.async.semaphore()` {#maki-async-semaphore}
+### `llamaki.async.semaphore()` {#llamaki-async-semaphore}
 
 ```lua
-maki.async.semaphore({n})
+llamaki.async.semaphore({n})
 ```
 
 Create a counting semaphore that allows at most {n} concurrent permits.
@@ -2300,12 +2301,12 @@ Use this to limit how many tasks hit a resource at the same time.
 
 - `{n}` (`integer`) Maximum number of concurrent permits. Values below 1 are clamped to 1.
 
-**Returns:** ([`maki.async.Semaphore`](#maki-async-Semaphore)) A new semaphore.
+**Returns:** ([`llamaki.async.Semaphore`](#llamaki-async-Semaphore)) A new semaphore.
 
 **Example:**
 
 ```lua
-local sem = maki.async.semaphore(5)
+local sem = llamaki.async.semaphore(5)
 -- each task acquires a permit before doing work
 local permit = sem:acquire()
 do_work()
@@ -2314,10 +2315,10 @@ permit:release()
 
 ---
 
-### `maki.async.on_cancel()` {#maki-async-on_cancel}
+### `llamaki.async.on_cancel()` {#llamaki-async-on_cancel}
 
 ```lua
-maki.async.on_cancel({fn})
+llamaki.async.on_cancel({fn})
 ```
 
 Register {fn} to run as soon as the current task is cancelled or hits
@@ -2344,19 +2345,19 @@ other hooks still run.
 **Example:**
 
 ```lua
-maki.async.on_cancel(function(reason)
+llamaki.async.on_cancel(function(reason)
   view:append({ { reason, "tool_error" } })
   ctx:finish({ llm_output = partial .. "\n[cancelled; output is partial]", is_error = true })
 end)
-maki.async.gather(children)
+llamaki.async.gather(children)
 ```
 
 
-## maki.async.Semaphore {#maki-async-Semaphore}
+## llamaki-async-Semaphore {#llamaki-async-Semaphore}
 
 A counting semaphore for limiting how many tasks run at once.
 
-Create one with `maki.async.semaphore(n)`, then call `:acquire()` to
+Create one with `llamaki.async.semaphore(n)`, then call `:acquire()` to
 get a permit before doing work. If the task is cancelled, the acquire
 is cancelled too.
 
@@ -2371,12 +2372,12 @@ Semaphore:acquire()
 Wait for a permit from the semaphore. Your coroutine suspends until a slot
 opens up. If the owning task is cancelled, the acquire is cancelled too.
 
-**Returns:** ([`maki.async.Permit`](#maki-async-Permit)) A permit handle. Call `:release()` when done, or let it be garbage collected.
+**Returns:** ([`llamaki.async.Permit`](#llamaki-async-Permit)) A permit handle. Call `:release()` when done, or let it be garbage collected.
 
 **Example:**
 
 ```lua
-local sem = maki.async.semaphore(3)
+local sem = llamaki.async.semaphore(3)
 local permit = sem:acquire()
 -- do work that needs the slot
 permit:release()
@@ -2392,7 +2393,7 @@ Semaphore:try_acquire()
 
 Take a permit only if a slot is free right now, without waiting.
 
-**Returns:** ([`maki.async.Permit|nil`](#maki-async-Permit)) A permit handle, or nil when every slot is taken.
+**Returns:** ([`llamaki.async.Permit|nil`](#llamaki-async-Permit)) A permit handle, or nil when every slot is taken.
 
 **Example:**
 
@@ -2405,7 +2406,7 @@ end
 ```
 
 
-## maki.async.Permit {#maki-async-Permit}
+## llamaki-async-Permit {#llamaki-async-Permit}
 
 One slot in a semaphore, obtained from `Semaphore:acquire()`.
 
@@ -2424,9 +2425,9 @@ Give the permit back to the semaphore so another task can acquire it.
 Throws if you already released this permit.
 
 
-## maki.async.Task {#maki-async-Task}
+## llamaki-async-Task {#llamaki-async-Task}
 
-Handle returned by `maki.async.spawn`.
+Handle returned by `llamaki.async.spawn`.
 
 ---
 
@@ -2437,28 +2438,28 @@ Task:cancel()
 ```
 
 Stop the task. A task that is waiting ends right away and runs its
-`maki.async.on_cancel` hooks. A task that cancels itself stops at its
+`llamaki.async.on_cancel` hooks. A task that cancels itself stops at its
 next yield. Extra calls do nothing.
 
 
-## maki.base64 {#maki-base64}
+## llamaki-base64 {#llamaki-base64}
 
 Base64 encoding and decoding, modelled after `vim.base64`.
 
 Both functions accept strings and Luau buffers, so you can round-trip
-binary data read with `maki.fs.read_bytes`.
+binary data read with `llamaki.fs.read_bytes`.
 
 ```lua
-local encoded = maki.base64.encode("hello")
-local decoded = maki.base64.decode(encoded)
+local encoded = llamaki.base64.encode("hello")
+local decoded = llamaki.base64.decode(encoded)
 ```
 
 ---
 
-### `maki.base64.encode()` {#maki-base64-encode}
+### `llamaki.base64.encode()` {#llamaki-base64-encode}
 
 ```lua
-maki.base64.encode({data})
+llamaki.base64.encode({data})
 ```
 
 Encode {data} to standard Base64. Like `vim.base64.encode`.
@@ -2473,15 +2474,15 @@ Accepts both strings and Luau buffers.
 **Example:**
 
 ```lua
-maki.base64.encode("hello") -- "aGVsbG8="
+llamaki.base64.encode("hello") -- "aGVsbG8="
 ```
 
 ---
 
-### `maki.base64.decode()` {#maki-base64-decode}
+### `llamaki.base64.decode()` {#llamaki-base64-decode}
 
 ```lua
-maki.base64.decode({str})
+llamaki.base64.decode({str})
 ```
 
 Decode a Base64-encoded {str} back to its original bytes. Like `vim.base64.decode`.
@@ -2496,11 +2497,11 @@ Decode a Base64-encoded {str} back to its original bytes. Like `vim.base64.decod
 **Example:**
 
 ```lua
-maki.base64.decode("aGVsbG8=") -- "hello"
+llamaki.base64.decode("aGVsbG8=") -- "hello"
 ```
 
 
-## maki.env {#maki-env}
+## llamaki-env {#llamaki-env}
 
 Paths to maki's own directories (config, state, logs, legacy).
 
@@ -2509,18 +2510,18 @@ Use these to locate config files or persistent state without hard-coding paths.
 These answer where maki keeps its files, so they need `fs_read`, which a
 plugin needs to read anything there anyway. Asking for a path must not
 cost a plugin `env`, which covers the process environment alone
-(`maki.uv.os_getenv`), where secrets live.
+(`llamaki.uv.os_getenv`), where secrets live.
 
 ```lua
-local cfg = maki.env.config_dir()
+local cfg = llamaki.env.config_dir()
 ```
 
 ---
 
-### `maki.env.state_dir()` {#maki-env-state_dir}
+### `llamaki.env.state_dir()` {#llamaki-env-state_dir}
 
 ```lua
-maki.env.state_dir()
+llamaki.env.state_dir()
 ```
 
 Return the directory where maki stores runtime state (sessions, auth tokens, etc.).
@@ -2533,15 +2534,15 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local dir = maki.env.state_dir()
+local dir = llamaki.env.state_dir()
 ```
 
 ---
 
-### `maki.env.config_dir()` {#maki-env-config_dir}
+### `llamaki.env.config_dir()` {#llamaki-env-config_dir}
 
 ```lua
-maki.env.config_dir()
+llamaki.env.config_dir()
 ```
 
 Return the directory where maki looks for user configuration files.
@@ -2554,18 +2555,18 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local dir = maki.env.config_dir()
+local dir = llamaki.env.config_dir()
 ```
 
 ---
 
-### `maki.env.logs_dir()` {#maki-env-logs_dir}
+### `llamaki.env.logs_dir()` {#llamaki-env-logs_dir}
 
 ```lua
-maki.env.logs_dir()
+llamaki.env.logs_dir()
 ```
 
-Return the directory where maki writes its log files (`maki.log`).
+Return the directory where maki writes its log files (`llamaki.log`).
 Typically something like `~/.local/logs/maki`.
 
 Requires the `fs_read` [plugin permission](#plugin-permissions).
@@ -2575,15 +2576,15 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local dir = maki.env.logs_dir()
+local dir = llamaki.env.logs_dir()
 ```
 
 ---
 
-### `maki.env.legacy_dir()` {#maki-env-legacy_dir}
+### `llamaki.env.legacy_dir()` {#llamaki-env-legacy_dir}
 
 ```lua
-maki.env.legacy_dir()
+llamaki.env.legacy_dir()
 ```
 
 Return the legacy config path (`~/.maki`), if it exists on disk.
@@ -2594,24 +2595,24 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Returns:** (`string?`) Legacy directory path, or nil if not present.
 
 
-## maki.fn {#maki-fn}
+## llamaki-fn {#llamaki-fn}
 
 Process and environment helpers, modeled after Neovim's `vim.fn` job
 control. Use these to run shell commands, wait for output, and check
 whether programs are installed.
 
 ```lua
-local id = maki.fn.jobstart("git status", {
+local id = llamaki.fn.jobstart("git status", {
   on_exit = function(_, code) print("done: " .. code) end,
 })
 ```
 
 ---
 
-### `maki.fn.jobstart()` {#maki-fn-jobstart}
+### `llamaki.fn.jobstart()` {#llamaki-fn-jobstart}
 
 ```lua
-maki.fn.jobstart({cmd}, {opts?})
+llamaki.fn.jobstart({cmd}, {opts?})
 ```
 
 Run a command in the background. A string runs through `bash -c` on Unix
@@ -2626,7 +2627,7 @@ Past that the child blocks on write until `on_stdout` / `on_stderr` or
 `jobwait` drain it, so a job started where nothing delivers its events,
 like a tool handler before it returns, pauses there.
 
-`stdout` and `stderr` route a stream to a file instead of into maki. A
+`stdout` and `stderr` route a stream to a file instead of into llamaki. A
 path is opened for append and handed to the child, so nothing is buffered
 here: no callback, no tail, no events for that stream, and it counts as
 truncated everywhere a tail is reported. That makes the two mutually
@@ -2678,21 +2679,21 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local id, err = maki.fn.jobstart({ "rg", "--json", pattern, dir }, {
+local id, err = llamaki.fn.jobstart({ "rg", "--json", pattern, dir }, {
   on_stdout = function(_, line) print(line) end,
   on_exit = function(_, code) print("exit: " .. code) end,
 })
 if not id then
-  maki.log.warn("rg failed to start: " .. err)
+  llamaki.log.warn("rg failed to start: " .. err)
 end
 ```
 
 ---
 
-### `maki.fn.jobstop()` {#maki-fn-jobstop}
+### `llamaki.fn.jobstop()` {#llamaki-fn-jobstop}
 
 ```lua
-maki.fn.jobstop({job_id}, {session?})
+llamaki.fn.jobstop({job_id}, {session?})
 ```
 
 Kill a running job immediately (SIGKILL on Unix). Safe to call on
@@ -2711,16 +2712,16 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-maki.fn.jobstop(id)
-maki.fn.jobstop(row.id, session)
+llamaki.fn.jobstop(id)
+llamaki.fn.jobstop(row.id, session)
 ```
 
 ---
 
-### `maki.fn.jobforget()` {#maki-fn-jobforget}
+### `llamaki.fn.jobforget()` {#llamaki-fn-jobforget}
 
 ```lua
-maki.fn.jobforget({job_id})
+llamaki.fn.jobforget({job_id})
 ```
 
 Drop an exited session-owned job from the store. Running jobs are left
@@ -2735,15 +2736,15 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-maki.fn.jobforget(id)
+llamaki.fn.jobforget(id)
 ```
 
 ---
 
-### `maki.fn.jobwait()` {#maki-fn-jobwait}
+### `llamaki.fn.jobwait()` {#llamaki-fn-jobwait}
 
 ```lua
-maki.fn.jobwait({job_id}, {timeout_ms?})
+llamaki.fn.jobwait({job_id}, {timeout_ms?})
 ```
 
 Wait for a job to finish and collect its output. Returns a result
@@ -2774,8 +2775,8 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local id = maki.fn.jobstart("echo hello")
-local result, err = maki.fn.jobwait(id, 5000)
+local id = llamaki.fn.jobstart("echo hello")
+local result, err = llamaki.fn.jobwait(id, 5000)
 if result then
   print(result.stdout)
 end
@@ -2783,10 +2784,10 @@ end
 
 ---
 
-### `maki.fn.jobinfo()` {#maki-fn-jobinfo}
+### `llamaki.fn.jobinfo()` {#llamaki-fn-jobinfo}
 
 ```lua
-maki.fn.jobinfo({job_id})
+llamaki.fn.jobinfo({job_id})
 ```
 
 Snapshot a job this plugin can see. Live jobs report tails collected
@@ -2805,15 +2806,15 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local info = maki.fn.jobinfo(id)
+local info = llamaki.fn.jobinfo(id)
 ```
 
 ---
 
-### `maki.fn.joblist()` {#maki-fn-joblist}
+### `llamaki.fn.joblist()` {#llamaki-fn-joblist}
 
 ```lua
-maki.fn.joblist({session?})
+llamaki.fn.joblist({session?})
 ```
 
 List jobs this plugin can see, including exited session-owned jobs (so an
@@ -2836,15 +2837,15 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local jobs = maki.fn.joblist(maki.session.current())
+local jobs = llamaki.fn.joblist(llamaki.session.current())
 ```
 
 ---
 
-### `maki.fn.jobattach()` {#maki-fn-jobattach}
+### `llamaki.fn.jobattach()` {#llamaki-fn-jobattach}
 
 ```lua
-maki.fn.jobattach({job_id}, {opts})
+llamaki.fn.jobattach({job_id}, {opts})
 ```
 
 Attach (or replace) callbacks on a job this plugin can see. This is how a
@@ -2868,24 +2869,24 @@ Requires the `run` [plugin permission](#plugin-permissions).
 
 ```lua
 -- A monitor that survives /reload: adopt the live job or start one.
-local sid = maki.session.current()
-local id = maki.fn.jobfind("log-tail")
-  or maki.fn.jobstart({ "tail", "-F", path }, {
+local sid = llamaki.session.current()
+local id = llamaki.fn.jobfind("log-tail")
+  or llamaki.fn.jobstart({ "tail", "-F", path }, {
     name = "log-tail",
     scope = { session = sid },
   })
-maki.fn.jobattach(id, {
-  on_stdout = function(_, line) maki.session.notify(line, { session = sid }) end,
-  on_exit = function(_, code) maki.session.notify("tail died: " .. code, { session = sid }) end,
+llamaki.fn.jobattach(id, {
+  on_stdout = function(_, line) llamaki.session.notify(line, { session = sid }) end,
+  on_exit = function(_, code) llamaki.session.notify("tail died: " .. code, { session = sid }) end,
 })
 ```
 
 ---
 
-### `maki.fn.jobfind()` {#maki-fn-jobfind}
+### `llamaki.fn.jobfind()` {#llamaki-fn-jobfind}
 
 ```lua
-maki.fn.jobfind({name})
+llamaki.fn.jobfind({name})
 ```
 
 Find the live job of this plugin that `jobstart` registered under {name}.
@@ -2905,18 +2906,18 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local id = maki.fn.jobfind("log-tail")
+local id = llamaki.fn.jobfind("log-tail")
 if not id then
-  id = maki.fn.jobstart("tail -F /tmp/log", { name = "log-tail", scope = "plugin" })
+  id = llamaki.fn.jobstart("tail -F /tmp/log", { name = "log-tail", scope = "plugin" })
 end
 ```
 
 ---
 
-### `maki.fn.executable()` {#maki-fn-executable}
+### `llamaki.fn.executable()` {#llamaki-fn-executable}
 
 ```lua
-maki.fn.executable({name})
+llamaki.fn.executable({name})
 ```
 
 Check whether {name} can be found on `$PATH` or is an absolute path
@@ -2934,17 +2935,17 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-if maki.fn.executable("rg") == 1 then
+if llamaki.fn.executable("rg") == 1 then
   -- use ripgrep
 end
 ```
 
 ---
 
-### `maki.fn.winsaveview()` {#maki-fn-winsaveview}
+### `llamaki.fn.winsaveview()` {#llamaki-fn-winsaveview}
 
 ```lua
-maki.fn.winsaveview()
+llamaki.fn.winsaveview()
 ```
 
 Read the viewport of the focused chat transcript, like Neovim's
@@ -2961,16 +2962,16 @@ follows streaming output.
 **Example:**
 
 ```lua
-local view = maki.fn.winsaveview()
-maki.fn.winrestview({ topline = view.topline + 1 })
+local view = llamaki.fn.winsaveview()
+llamaki.fn.winrestview({ topline = view.topline + 1 })
 ```
 
 ---
 
-### `maki.fn.winrestview()` {#maki-fn-winrestview}
+### `llamaki.fn.winrestview()` {#llamaki-fn-winrestview}
 
 ```lua
-maki.fn.winrestview({view})
+llamaki.fn.winrestview({view})
 ```
 
 Scroll the focused chat transcript so that the `topline` field of
@@ -2990,15 +2991,15 @@ the bottom re-pins it so streaming output keeps following.
 **Example:**
 
 ```lua
-maki.fn.winrestview({ topline = 1 })
+llamaki.fn.winrestview({ topline = 1 })
 ```
 
 ---
 
-### `maki.fn.mode()` {#maki-fn-mode}
+### `llamaki.fn.mode()` {#llamaki-fn-mode}
 
 ```lua
-maki.fn.mode()
+llamaki.fn.mode()
 ```
 
 The current mode, like `vim.fn.mode()`: `"i"` while the chat input has
@@ -3010,13 +3011,13 @@ the keyboard and takes typed text, `"n"` otherwise. See
 **Example:**
 
 ```lua
-maki.keymap.set({ "n", "i" }, "<M-m>", function()
-  maki.ui.set_mode(maki.fn.mode() == "n" and "i" or "n")
+llamaki.keymap.set({ "n", "i" }, "<M-m>", function()
+  llamaki.ui.set_mode(llamaki.fn.mode() == "n" and "i" or "n")
 end)
 ```
 
 
-## maki.fs {#maki-fs}
+## llamaki-fs {#llamaki-fs}
 
 File-system utilities, modelled after `vim.fs` and `vim.uv`.
 
@@ -3024,16 +3025,16 @@ Fallible operations return `(value, err)` pairs and never throw.
 Paths support `~/` expansion. Relative paths resolve from the current working directory.
 
 ```lua
-local text, err = maki.fs.read("init.lua")
+local text, err = llamaki.fs.read("init.lua")
 if err then return end
 ```
 
 ---
 
-### `maki.fs.read()` {#maki-fs-read}
+### `llamaki.fs.read()` {#llamaki-fs-read}
 
 ```lua
-maki.fs.read({path}, {opts?})
+llamaki.fs.read({path}, {opts?})
 ```
 
 Read the file at {path} as a UTF-8 string. Pass {opts} to read only some
@@ -3054,26 +3055,26 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local text, err = maki.fs.read("config.toml")
+local text, err = llamaki.fs.read("config.toml")
 if err then
-  maki.log.warn("could not read config: " .. err)
+  llamaki.log.warn("could not read config: " .. err)
   return
 end
-local tail = maki.fs.read("server.log", { offset = -50 })
+local tail = llamaki.fs.read("server.log", { offset = -50 })
 ```
 
 ---
 
-### `maki.fs.read_bytes()` {#maki-fs-read_bytes}
+### `llamaki.fs.read_bytes()` {#llamaki-fs-read_bytes}
 
 ```lua
-maki.fs.read_bytes({path}, {opts?})
+llamaki.fs.read_bytes({path}, {opts?})
 ```
 
 Read the file at {path} as raw bytes in a Luau buffer. Pass {opts} to read
 a byte range.
 Returns nil plus an error message if the bytes read are over 64 MiB.
-Use it for binary files or data headed for `maki.base64.encode`.
+Use it for binary files or data headed for `llamaki.base64.encode`.
 
 Requires the `fs_read` [plugin permission](#plugin-permissions).
 
@@ -3087,18 +3088,18 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local buf, err = maki.fs.read_bytes("image.png")
+local buf, err = llamaki.fs.read_bytes("image.png")
 if err then return end
-local encoded = maki.base64.encode(buf)
-local header = maki.fs.read_bytes("image.png", { len = 8 })
+local encoded = llamaki.base64.encode(buf)
+local header = llamaki.fs.read_bytes("image.png", { len = 8 })
 ```
 
 ---
 
-### `maki.fs.read_lines()` {#maki-fs-read_lines}
+### `llamaki.fs.read_lines()` {#llamaki-fs-read_lines}
 
 ```lua
-maki.fs.read_lines({path}, {opts?})
+llamaki.fs.read_lines({path}, {opts?})
 ```
 
 Read a page of lines from the file at {path}, holding only that page, and
@@ -3121,17 +3122,17 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local page, err = maki.fs.read_lines("server.log", { offset = 101, limit = 100, max_line_bytes = 500 })
+local page, err = llamaki.fs.read_lines("server.log", { offset = 101, limit = 100, max_line_bytes = 500 })
 if err then return end
 print(("lines 101-%d of %d"):format(100 + #page.lines, page.total))
 ```
 
 ---
 
-### `maki.fs.metadata()` {#maki-fs-metadata}
+### `llamaki.fs.metadata()` {#llamaki-fs-metadata}
 
 ```lua
-maki.fs.metadata({path})
+llamaki.fs.metadata({path})
 ```
 
 Get metadata for the file or directory at {path}.
@@ -3151,7 +3152,7 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local meta = maki.fs.metadata("src/main.rs")
+local meta = llamaki.fs.metadata("src/main.rs")
 if meta and meta.is_file then
   print("size: " .. meta.size)
 end
@@ -3159,10 +3160,10 @@ end
 
 ---
 
-### `maki.fs.dirname()` {#maki-fs-dirname}
+### `llamaki.fs.dirname()` {#llamaki-fs-dirname}
 
 ```lua
-maki.fs.dirname({path})
+llamaki.fs.dirname({path})
 ```
 
 Return the parent directory of {path}. Like `vim.fs.dirname`.
@@ -3176,15 +3177,15 @@ Return the parent directory of {path}. Like `vim.fs.dirname`.
 **Example:**
 
 ```lua
-maki.fs.dirname("/home/user/init.lua") -- "/home/user"
+llamaki.fs.dirname("/home/user/init.lua") -- "/home/user"
 ```
 
 ---
 
-### `maki.fs.basename()` {#maki-fs-basename}
+### `llamaki.fs.basename()` {#llamaki-fs-basename}
 
 ```lua
-maki.fs.basename({path})
+llamaki.fs.basename({path})
 ```
 
 Return the final component (the file name) of {path}. Like `vim.fs.basename`.
@@ -3198,15 +3199,15 @@ Return the final component (the file name) of {path}. Like `vim.fs.basename`.
 **Example:**
 
 ```lua
-maki.fs.basename("/home/user/init.lua") -- "init.lua"
+llamaki.fs.basename("/home/user/init.lua") -- "init.lua"
 ```
 
 ---
 
-### `maki.fs.joinpath()` {#maki-fs-joinpath}
+### `llamaki.fs.joinpath()` {#llamaki-fs-joinpath}
 
 ```lua
-maki.fs.joinpath({...})
+llamaki.fs.joinpath({...})
 ```
 
 Join one or more path segments into a single path. Like `vim.fs.joinpath`.
@@ -3220,15 +3221,15 @@ Join one or more path segments into a single path. Like `vim.fs.joinpath`.
 **Example:**
 
 ```lua
-maki.fs.joinpath("src", "api", "fs.rs") -- "src/api/fs.rs"
+llamaki.fs.joinpath("src", "api", "fs.rs") -- "src/api/fs.rs"
 ```
 
 ---
 
-### `maki.fs.normalize()` {#maki-fs-normalize}
+### `llamaki.fs.normalize()` {#llamaki-fs-normalize}
 
 ```lua
-maki.fs.normalize({path})
+llamaki.fs.normalize({path})
 ```
 
 Clean up `.` and `..` segments and make {path} absolute. Like `vim.fs.normalize`.
@@ -3243,15 +3244,15 @@ This is purely string-based and does not touch the filesystem.
 **Example:**
 
 ```lua
-maki.fs.normalize("src/../src/api") -- "/home/user/project/src/api"
+llamaki.fs.normalize("src/../src/api") -- "/home/user/project/src/api"
 ```
 
 ---
 
-### `maki.fs.abspath()` {#maki-fs-abspath}
+### `llamaki.fs.abspath()` {#llamaki-fs-abspath}
 
 ```lua
-maki.fs.abspath({path})
+llamaki.fs.abspath({path})
 ```
 
 Make {path} absolute by prepending the current working directory when needed.
@@ -3266,15 +3267,15 @@ Unlike `normalize`, this does not resolve `.` or `..` segments.
 **Example:**
 
 ```lua
-maki.fs.abspath("src/main.rs") -- "/home/user/project/src/main.rs"
+llamaki.fs.abspath("src/main.rs") -- "/home/user/project/src/main.rs"
 ```
 
 ---
 
-### `maki.fs.parents()` {#maki-fs-parents}
+### `llamaki.fs.parents()` {#llamaki-fs-parents}
 
 ```lua
-maki.fs.parents({path})
+llamaki.fs.parents({path})
 ```
 
 Return all ancestor directories of {path}, from the immediate parent up to the root.
@@ -3289,16 +3290,16 @@ Handy for walking up a directory tree.
 **Example:**
 
 ```lua
-local dirs = maki.fs.parents("/home/user/project/src")
+local dirs = llamaki.fs.parents("/home/user/project/src")
 -- { "/home/user/project", "/home/user", "/home", "/" }
 ```
 
 ---
 
-### `maki.fs.root()` {#maki-fs-root}
+### `llamaki.fs.root()` {#llamaki-fs-root}
 
 ```lua
-maki.fs.root({source}, {marker})
+llamaki.fs.root({source}, {marker})
 ```
 
 Walk upward from {source} looking for a directory that contains one of the
@@ -3317,16 +3318,16 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local root = maki.fs.root("src/main.rs", { ".git", "Cargo.toml" })
+local root = llamaki.fs.root("src/main.rs", { ".git", "Cargo.toml" })
 if root then print("project root: " .. root) end
 ```
 
 ---
 
-### `maki.fs.relpath()` {#maki-fs-relpath}
+### `llamaki.fs.relpath()` {#llamaki-fs-relpath}
 
 ```lua
-maki.fs.relpath({base}, {target})
+llamaki.fs.relpath({base}, {target})
 ```
 
 Compute a relative path from {base} to {target}.
@@ -3341,15 +3342,15 @@ Compute a relative path from {base} to {target}.
 **Example:**
 
 ```lua
-maki.fs.relpath("/home/user", "/home/user/project/src") -- "project/src"
+llamaki.fs.relpath("/home/user", "/home/user/project/src") -- "project/src"
 ```
 
 ---
 
-### `maki.fs.ext()` {#maki-fs-ext}
+### `llamaki.fs.ext()` {#llamaki-fs-ext}
 
 ```lua
-maki.fs.ext({path})
+llamaki.fs.ext({path})
 ```
 
 Return the file extension of {path}, without the leading dot.
@@ -3363,16 +3364,16 @@ Return the file extension of {path}, without the leading dot.
 **Example:**
 
 ```lua
-maki.fs.ext("main.rs")   -- "rs"
-maki.fs.ext("Makefile")  -- nil
+llamaki.fs.ext("main.rs")   -- "rs"
+llamaki.fs.ext("Makefile")  -- nil
 ```
 
 ---
 
-### `maki.fs.dir()` {#maki-fs-dir}
+### `llamaki.fs.dir()` {#llamaki-fs-dir}
 
 ```lua
-maki.fs.dir({path}, {opts?})
+llamaki.fs.dir({path}, {opts?})
 ```
 
 List the contents of the directory at {path}.
@@ -3394,7 +3395,7 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local entries, err = maki.fs.dir("src", { depth = 2 })
+local entries, err = llamaki.fs.dir("src", { depth = 2 })
 if err then return end
 for _, e in ipairs(entries) do
   print(e[1], e[2]) -- "main.rs" "file", "tests/lib.rs" "file"
@@ -3403,10 +3404,10 @@ end
 
 ---
 
-### `maki.fs.write()` {#maki-fs-write}
+### `llamaki.fs.write()` {#llamaki-fs-write}
 
 ```lua
-maki.fs.write({path}, {content})
+llamaki.fs.write({path}, {content})
 ```
 
 Write {content} to the file at {path}, creating it if it does not exist
@@ -3424,16 +3425,16 @@ Requires the `fs_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local ok, err = maki.fs.write("out.txt", "hello world")
+local ok, err = llamaki.fs.write("out.txt", "hello world")
 if err then print("write failed: " .. err) end
 ```
 
 ---
 
-### `maki.fs.append()` {#maki-fs-append}
+### `llamaki.fs.append()` {#llamaki-fs-append}
 
 ```lua
-maki.fs.append({path}, {content})
+llamaki.fs.append({path}, {content})
 ```
 
 Append {content} to the file at {path}, creating it (but not its parent
@@ -3451,16 +3452,16 @@ Requires the `fs_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local ok, err = maki.fs.append("out.log", "line\n")
+local ok, err = llamaki.fs.append("out.log", "line\n")
 if err then print("append failed: " .. err) end
 ```
 
 ---
 
-### `maki.fs.atomic_write()` {#maki-fs-atomic_write}
+### `llamaki.fs.atomic_write()` {#llamaki-fs-atomic_write}
 
 ```lua
-maki.fs.atomic_write({path}, {content})
+llamaki.fs.atomic_write({path}, {content})
 ```
 
 Atomically replace {path} with {content}. The parent directory must exist.
@@ -3479,16 +3480,16 @@ Requires the `fs_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local ok, err = maki.fs.atomic_write("state.json", encoded)
+local ok, err = llamaki.fs.atomic_write("state.json", encoded)
 if err then print("atomic write failed: " .. err) end
 ```
 
 ---
 
-### `maki.fs.rename()` {#maki-fs-rename}
+### `llamaki.fs.rename()` {#llamaki-fs-rename}
 
 ```lua
-maki.fs.rename({from}, {to})
+llamaki.fs.rename({from}, {to})
 ```
 
 Move the file or directory at {from} to {to}, replacing {to} if it is an
@@ -3507,16 +3508,16 @@ Requires the `fs_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local ok, err = maki.fs.rename("out.log", "out.log.1")
+local ok, err = llamaki.fs.rename("out.log", "out.log.1")
 if err then print("rename failed: " .. err) end
 ```
 
 ---
 
-### `maki.fs.rm()` {#maki-fs-rm}
+### `llamaki.fs.rm()` {#llamaki-fs-rm}
 
 ```lua
-maki.fs.rm({path}, {opts?})
+llamaki.fs.rm({path}, {opts?})
 ```
 
 Delete the file, symlink, or directory at {path}.
@@ -3536,17 +3537,17 @@ Requires the `fs_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local ok, err = maki.fs.rm("temp.txt")
+local ok, err = llamaki.fs.rm("temp.txt")
 if err then print("rm failed: " .. err) end
-maki.fs.rm("stale_dir", { recursive = true, force = true })
+llamaki.fs.rm("stale_dir", { recursive = true, force = true })
 ```
 
 ---
 
-### `maki.fs.mkdir()` {#maki-fs-mkdir}
+### `llamaki.fs.mkdir()` {#llamaki-fs-mkdir}
 
 ```lua
-maki.fs.mkdir({path}, {opts?})
+llamaki.fs.mkdir({path}, {opts?})
 ```
 
 Create the directory at {path}. Set `parents = true` to create
@@ -3564,21 +3565,21 @@ Requires the `fs_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-maki.fs.mkdir("a/b/c", { parents = true })
+llamaki.fs.mkdir("a/b/c", { parents = true })
 ```
 
 ---
 
-### `maki.fs.glob()` {#maki-fs-glob}
+### `llamaki.fs.glob()` {#llamaki-fs-glob}
 
 ```lua
-maki.fs.glob({pattern}, {opts?})
+llamaki.fs.glob({pattern}, {opts?})
 ```
 
 Find files matching one or more glob patterns, walked fresh on every call.
 
 Reads any path the plugin is allowed to read and keeps nothing afterwards.
-`maki.fs.fuzzy_files` ranks a walk the host caches instead, which is
+`llamaki.fs.fuzzy_files` ranks a walk the host caches instead, which is
 cheaper per keystroke but only covers the current working directory.
 
 Respects `.gitignore` by default. Pass `sort = "mtime"` to get the most
@@ -3596,17 +3597,17 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local files, err = maki.fs.glob("**/*.lua", { path = "plugins", limit = 10 })
+local files, err = llamaki.fs.glob("**/*.lua", { path = "plugins", limit = 10 })
 if err then return end
 for _, f in ipairs(files) do print(f) end
 ```
 
 ---
 
-### `maki.fs.grep()` {#maki-fs-grep}
+### `llamaki.fs.grep()` {#llamaki-fs-grep}
 
 ```lua
-maki.fs.grep({pattern}, {opts?})
+llamaki.fs.grep({pattern}, {opts?})
 ```
 
 Search file contents for a regex {pattern}. Returns structured matches
@@ -3628,7 +3629,7 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local hits, err, omitted = maki.fs.grep("TODO", { path = "src", include = "*.rs", limit = 5 })
+local hits, err, omitted = llamaki.fs.grep("TODO", { path = "src", include = "*.rs", limit = 5 })
 if err then return end
 for _, file in ipairs(hits) do
   for _, g in ipairs(file.groups) do
@@ -3642,10 +3643,10 @@ if omitted then print(omitted.groups .. " more not shown") end
 
 ---
 
-### `maki.fs.grep_count()` {#maki-fs-grep_count}
+### `llamaki.fs.grep_count()` {#llamaki-fs-grep_count}
 
 ```lua
-maki.fs.grep_count({pattern}, {opts?})
+llamaki.fs.grep_count({pattern}, {opts?})
 ```
 
 Count the lines matching a regex {pattern} in each file, without
@@ -3663,17 +3664,17 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local counts, err = maki.fs.grep_count("TODO", { path = "src" })
+local counts, err = llamaki.fs.grep_count("TODO", { path = "src" })
 if err then return end
 for _, file in ipairs(counts) do print(file.path .. ": " .. file.matches) end
 ```
 
 ---
 
-### `maki.fs.fuzzy_files()` {#maki-fs-fuzzy_files}
+### `llamaki.fs.fuzzy_files()` {#llamaki-fs-fuzzy_files}
 
 ```lua
-maki.fs.fuzzy_files({opts?})
+llamaki.fs.fuzzy_files({opts?})
 ```
 
 Rank the files and directories under {opts.path} against {opts.query} and
@@ -3681,7 +3682,7 @@ return the best ones, best first, with the state of the walk behind them.
 
 The host walks each root once and shares that walk with the built-in file
 picker (`Ctrl+S`), so a call ranks an existing list instead of walking the
-tree, and both rank alike. Use `maki.fs.glob` for patterns, a path outside
+tree, and both rank alike. Use `llamaki.fs.glob` for patterns, a path outside
 the cwd, or a tree read fresh right now. Only `limit` items ever cross into
 Lua whatever the size of the repo, paths come back relative to the root
 with a trailing separator on the directories, and `.gitignore` and `.git`
@@ -3694,7 +3695,7 @@ number of trees at once, so a first call can also answer before the walk it
 asked for has started. `crashed` and `truncated` are the two ways a
 complete list is still not the whole tree: a walker that died partway
 through it, and a tree bigger than the host's ceiling. Listen for
-`"FileIndexReady"` with `maki.api.create_autocmd` to be told when a walk
+`"FileIndexReady"` with `llamaki.api.create_autocmd` to be told when a walk
 lands rather than polling for it.
 
 The tools that write, move and delete files mark the tree they touched, so
@@ -3727,7 +3728,7 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local res, err = maki.fs.fuzzy_files({ query = "src/mai", limit = 20, highlights = true })
+local res, err = llamaki.fs.fuzzy_files({ query = "src/mai", limit = 20, highlights = true })
 if err then return end -- a newer call took over, this answer is stale
 for _, item in ipairs(res.items) do
   local r = item.highlights[1]
@@ -3737,7 +3738,7 @@ if not res.complete then print("still scanning, ask again") end
 ```
 
 
-## maki.image {#maki-image}
+## llamaki-image {#llamaki-image}
 
 Small building blocks for working with images: probe metadata, decode
 pixels, resize, and encode back to bytes. Plugins compose these freely.
@@ -3745,17 +3746,17 @@ pixels, resize, and encode back to bytes. Plugins compose these freely.
 Decoding is guarded against pixel-bomb attacks (50 MP limit).
 
 ```lua
-local img = maki.image.decode(raw_bytes)
+local img = llamaki.image.decode(raw_bytes)
 local small = img:resize(1024, 768)
 local png = small:encode("png")
 ```
 
 ---
 
-### `maki.image.probe()` {#maki-image-probe}
+### `llamaki.image.probe()` {#llamaki-image-probe}
 
 ```lua
-maki.image.probe({data})
+llamaki.image.probe({data})
 ```
 
 Read image metadata (format, dimensions) from raw bytes without fully
@@ -3774,17 +3775,17 @@ Returns a table with `format` (string), `width` (integer), `height`
 **Example:**
 
 ```lua
-local info, err = maki.image.probe(raw_bytes)
+local info, err = llamaki.image.probe(raw_bytes)
 if err then error(err) end
 print(info.format, info.width, info.height)
 ```
 
 ---
 
-### `maki.image.decode()` {#maki-image-decode}
+### `llamaki.image.decode()` {#llamaki-image-decode}
 
 ```lua
-maki.image.decode({data})
+llamaki.image.decode({data})
 ```
 
 Decode raw image bytes into an Image handle you can resize and re-encode.
@@ -3797,24 +3798,24 @@ converted to png, so the image can go into a message.
 
 - `{data}` (`string|buffer`) Raw image bytes.
 
-**Returns:** ([`maki.image.Image?`](#maki-image-Image), `string?`) Decoded image, or `(nil, err)` on failure.
+**Returns:** ([`llamaki.image.Image?`](#llamaki-image-Image), `string?`) Decoded image, or `(nil, err)` on failure.
 
 **Example:**
 
 ```lua
-local img, err = maki.image.decode(raw_bytes)
+local img, err = llamaki.image.decode(raw_bytes)
 if err then error(err) end
 print(img:width() .. "x" .. img:height())
 ```
 
 
-## maki.image.Image {#maki-image-Image}
+## llamaki-image-Image {#llamaki-image-Image}
 
 An image you can inspect, resize, and re-encode.
 
-Get one from `maki.image.decode()`. It always holds encoded bytes as
+Get one from `llamaki.image.decode()`. It always holds encoded bytes as
 png, jpeg, gif, or webp, and decodes the pixels on first use. As a
-message image source or through `maki.json.encode` it becomes
+message image source or through `llamaki.json.encode` it becomes
 `{ type = "base64", media_type, data }`. The data lives in memory
 until the handle is garbage collected.
 
@@ -3862,12 +3863,12 @@ decides its `media_type` when placed into a message.
 - `{max_w}` (`integer`) Maximum width in pixels. Must be positive.
 - `{max_h}` (`integer`) Maximum height in pixels. Must be positive.
 
-**Returns:** ([`maki.image.Image`](#maki-image-Image)) A new image handle (or the same one if no resize was needed).
+**Returns:** ([`llamaki.image.Image`](#llamaki-image-Image)) A new image handle (or the same one if no resize was needed).
 
 **Example:**
 
 ```lua
-local img = maki.image.decode(raw_bytes)
+local img = llamaki.image.decode(raw_bytes)
 local small = img:resize(800, 600)
 local encoded = small:encode("jpeg")
 ```
@@ -3899,7 +3900,7 @@ local bytes = img:encode("png")
 ```
 
 
-## maki.interpreter {#maki-interpreter}
+## llamaki-interpreter {#llamaki-interpreter}
 
 Run Python code in a memory-safe, time-limited sandbox.
 
@@ -3907,7 +3908,7 @@ The sandbox uses the monty interpreter. Python code can call back into
 Lua-defined tools, and stdout is streamed line by line.
 
 ```lua
-local r, err = maki.interpreter.run("print('hello')", {
+local r, err = llamaki.interpreter.run("print('hello')", {
   timeout = 10,
   max_memory_mb = 128,
   on_output = function(line) print(line) end,
@@ -3916,10 +3917,10 @@ local r, err = maki.interpreter.run("print('hello')", {
 
 ---
 
-### `maki.interpreter.run()` {#maki-interpreter-run}
+### `llamaki.interpreter.run()` {#llamaki-interpreter-run}
 
 ```lua
-maki.interpreter.run({code}, {opts})
+llamaki.interpreter.run({code}, {opts})
 ```
 
 Run Python code in a sandboxed interpreter with memory and time limits.
@@ -3974,7 +3975,7 @@ Requires the `run` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local result, err = maki.interpreter.run("print(2 + 2)", {
+local result, err = llamaki.interpreter.run("print(2 + 2)", {
   timeout = 30,
   max_memory_mb = 256,
   on_output = function(line) print("py: " .. line) end,
@@ -3984,33 +3985,33 @@ if result.stdout then print(result.stdout) end
 ```
 
 
-## maki.json {#maki-json}
+## llamaki-json {#llamaki-json}
 
 JSON encoding, decoding, and schema validation. Encode Lua
 tables to JSON strings, decode JSON back into tables, and
 optionally validate data against a JSON Schema.
 
 ```lua
-local s = maki.json.encode({ ok = true })
-local t = maki.json.decode(s)
+local s = llamaki.json.encode({ ok = true })
+local t = llamaki.json.decode(s)
 ```
 
 ---
 
-### `maki.json.encode()` {#maki-json-encode}
+### `llamaki.json.encode()` {#llamaki-json-encode}
 
 ```lua
-maki.json.encode({value})
+llamaki.json.encode({value})
 ```
 
 Turn a Lua value into a JSON string. Tables, strings, numbers,
-booleans, nil, and `maki.NIL` (which becomes null) all work. A
-`maki.image.Image` becomes `{ type = "base64", media_type, data }`.
+booleans, nil, and `llamaki.NIL` (which becomes null) all work. A
+`llamaki.image.Image` becomes `{ type = "base64", media_type, data }`.
 Functions, threads, other userdata, and tables that contain themselves
 cannot be encoded.
 
-A table is an array when it came from a JSON array (`maki.json.decode`,
-`maki.deepcopy` of one), or when all its keys are positive integers and
+A table is an array when it came from a JSON array (`llamaki.json.decode`,
+`llamaki.deepcopy` of one), or when all its keys are positive integers and
 its largest key is at most 10 or at most twice the number of keys, with
 null in the gaps like `vim.json.encode`. Any other table is an object,
 with number and boolean keys written as strings.
@@ -4024,27 +4025,27 @@ with number and boolean keys written as strings.
 **Example:**
 
 ```lua
-local s, err = maki.json.encode({ name = "maki", version = 1 })
+local s, err = llamaki.json.encode({ name = "maki", version = 1 })
 print(s) -- {"name":"maki","version":1}
 ```
 
 ---
 
-### `maki.json.decode()` {#maki-json-decode}
+### `llamaki.json.decode()` {#llamaki-json-decode}
 
 ```lua
-maki.json.decode({str}, {opts?})
+llamaki.json.decode({str}, {opts?})
 ```
 
 Parse a JSON string into a Lua value. Objects become tables and
-arrays become 1-indexed sequences. Every JSON null becomes `maki.NIL`, so
+arrays become 1-indexed sequences. Every JSON null becomes `llamaki.NIL`, so
 a key holding null is still there and encoding the result gives the same
-JSON back. `maki.NIL` is a special value that stands for JSON null. It is
-truthy, so test for null with `x == maki.NIL`.
+JSON back. `llamaki.NIL` is a special value that stands for JSON null. It is
+truthy, so test for null with `x == llamaki.NIL`.
 
 Pass `opts.luanil` to get plain nil instead, like `vim.json.decode`.
 `luanil.object` does so for nulls inside objects and `luanil.array` for
-nulls inside arrays. A null at the top level is always `maki.NIL`.
+nulls inside arrays. A null at the top level is always `llamaki.NIL`.
 
 **Parameters:**
 
@@ -4056,20 +4057,20 @@ nulls inside arrays. A null at the top level is always `maki.NIL`.
 **Example:**
 
 ```lua
-local t, err = maki.json.decode('{"x": 42, "y": null}')
+local t, err = llamaki.json.decode('{"x": 42, "y": null}')
 print(t.x) -- 42
-print(t.y == maki.NIL) -- true
+print(t.y == llamaki.NIL) -- true
 
-local u = maki.json.decode('{"y": null}', { luanil = { object = true } })
+local u = llamaki.json.decode('{"y": null}', { luanil = { object = true } })
 print(u.y) -- nil
 ```
 
 ---
 
-### `maki.json.schema_validator()` {#maki-json-schema_validator}
+### `llamaki.json.schema_validator()` {#llamaki-json-schema_validator}
 
 ```lua
-maki.json.schema_validator({schema})
+llamaki.json.schema_validator({schema})
 ```
 
 Compile a JSON Schema into a reusable validator object. Supports
@@ -4080,12 +4081,12 @@ you catch mistakes before doing any real work.
 
 - `{schema}` (`table`) JSON Schema as a Lua table.
 
-**Returns:** ([`maki.json.SchemaValidator?`](#maki-json-SchemaValidator), `string?`) Validator, or nil plus an error.
+**Returns:** ([`llamaki.json.SchemaValidator?`](#llamaki-json-SchemaValidator), `string?`) Validator, or nil plus an error.
 
 **Example:**
 
 ```lua
-local v, err = maki.json.schema_validator({
+local v, err = llamaki.json.schema_validator({
   type = "object",
   properties = { name = { type = "string" } },
   required = { "name" },
@@ -4095,9 +4096,9 @@ assert(errs == nil)
 ```
 
 
-## maki.json.SchemaValidator {#maki-json-SchemaValidator}
+## llamaki-json-SchemaValidator {#llamaki-json-SchemaValidator}
 
-A compiled JSON Schema validator. Create one with `maki.json.schema_validator()` and reuse it to validate many values without recompiling the schema each time.
+A compiled JSON Schema validator. Create one with `llamaki.json.schema_validator()` and reuse it to validate many values without recompiling the schema each time.
 
 ---
 
@@ -4125,12 +4126,12 @@ end
 ```
 
 
-## maki.keymap {#maki-keymap}
+## llamaki-keymap {#llamaki-keymap}
 
 Key mappings, modeled after `vim.keymap`.
 
 ```lua
-maki.keymap.set({ "n", "i" }, "<C-t>", function()
+llamaki.keymap.set({ "n", "i" }, "<C-t>", function()
   print("hello")
 end, { desc = "Say hello" })
 ```
@@ -4143,33 +4144,33 @@ in the modes it was set for.
 | Mode | When |
 | --- | --- |
 | `"i"` (insert, the default) | The chat input has the keyboard, and keys type into it. |
-| `"n"` (normal) | Set by `maki.ui.set_mode("n")`, and while a picker, modal, prompt or focused window has the keyboard or a finished subagent's chat is shown. |
+| `"n"` (normal) | Set by `llamaki.ui.set_mode("n")`, and while a picker, modal, prompt or focused window has the keyboard or a finished subagent's chat is shown. |
 
 The mode a plugin set comes back when the chat input gets the keyboard
 again. In normal mode, keys never type or delete in the chat input.
 Moving the cursor, history, pasting and `<CR>` to send still work.
 
 Bind a shortcut in `{ "n", "i" }` to make it work everywhere, as the
-built-in plugins do. Read the mode with `maki.fn.mode()`, and watch it
+built-in plugins do. Read the mode with `llamaki.fn.mode()`, and watch it
 with the `"ModeChanged"` autocmd.
 
 ```lua
 -- A tiny vim mode: Esc leaves insert mode, i goes back.
-maki.keymap.set("i", "<Esc>", function() maki.ui.set_mode("n") end)
-maki.keymap.set("n", "i", function() maki.ui.set_mode("i") end)
+llamaki.keymap.set("i", "<Esc>", function() llamaki.ui.set_mode("n") end)
+llamaki.keymap.set("n", "i", function() llamaki.ui.set_mode("i") end)
 
 -- dd deletes the cursor's line. A lone d expires after 500 ms.
 local pending
-maki.keymap.set("n", "d", function(ev)
+llamaki.keymap.set("n", "d", function(ev)
   if not pending then
-    pending = maki.defer_fn(function() pending = nil end, 500)
+    pending = llamaki.defer_fn(function() pending = nil end, 500)
     return
   end
   pending:stop()
   pending = nil
   local st = ev.input
   local head = st.text:sub(1, st.cursor):match("^.*\n")
-  maki.ui.input_edit({
+  llamaki.ui.input_edit({
     start = head and #head or 0,
     stop = st.text:find("\n", st.cursor + 1, true) or #st.text,
     text = "", version = st.version, session_id = st.session_id,
@@ -4199,7 +4200,7 @@ current mode.
    buffer's bindings, then its `win:recv`. A hidden focused window, or
    one sized to nothing, takes no keys here.
 3. Windows on screen, front first: each one's buffer bindings, then
-   the keys it claimed with the `keys` option of `maki.ui.open_win`.
+   the keys it claimed with the `keys` option of `llamaki.ui.open_win`.
 4. `<Esc>` while the agent runs, in either mode. Maki takes it, and a
    second one in a row cancels the turn.
 5. Global bindings, the last `set` first.
@@ -4213,7 +4214,7 @@ To share one key between plugins, see
 
 ## Key notation
 
-`set`, `del`, the `keys` option of `maki.ui.open_win` and `win:recv`
+`set`, `del`, the `keys` option of `llamaki.ui.open_win` and `win:recv`
 key events all use one notation. `normalize` converts any accepted
 spelling to the canonical one.
 
@@ -4258,10 +4259,10 @@ bar shows a summary, so a typo shows up at startup.
 
 ---
 
-### `maki.keymap.set()` {#maki-keymap-set}
+### `llamaki.keymap.set()` {#llamaki-keymap-set}
 
 ```lua
-maki.keymap.set({mode}, {lhs}, {rhs}, {opts?})
+llamaki.keymap.set({mode}, {lhs}, {rhs}, {opts?})
 ```
 
 Bind a key to a Lua function, like `vim.keymap.set`.
@@ -4311,7 +4312,7 @@ moved while a `<CR>` waited, maki drops that send and asks the user to
 press Enter again. The same goes for `ev.fallback()` on `<CR>` after any
 change since the press, your handler's own edits included. To send what
 your handler wrote, use
-[`maki.ui.input_submit`](/docs/lua-api/#maki-ui-input_submit).
+[`llamaki.ui.input_submit`](/docs/lua-api/#llamaki-ui-input_submit).
 
 Throws on an invalid mode or key, on `<C-c>` and `<C-z>`, which stay
 reserved for quit and suspend, on a taken key with `unique`, and with
@@ -4340,32 +4341,32 @@ reserved for quit and suspend, on a taken key with `unique`, and with
 
 ```lua
 -- Tab in an empty input starts a review prompt, else it switches plan/build:
-maki.keymap.set("i", "<Tab>", function(ev)
+llamaki.keymap.set("i", "<Tab>", function(ev)
   local st = ev.input
   if st.text ~= "" then
     return ev.fallback()
   end
-  maki.ui.input_edit({
+  llamaki.ui.input_edit({
     start = 0, stop = 0, text = "Review the staged changes: ",
     version = st.version, session_id = st.session_id,
   })
 end)
 
 -- Keys of a popup, live only while it is on screen:
-local buf = maki.ui.buf()
-local win = maki.ui.open_win(buf, { focus = false, width = 20, height = 3 })
-maki.keymap.set("i", "<Esc>", function()
-  maki.keymap.del("i", "<Esc>", { buffer = buf })
+local buf = llamaki.ui.buf()
+local win = llamaki.ui.open_win(buf, { focus = false, width = 20, height = 3 })
+llamaki.keymap.set("i", "<Esc>", function()
+  llamaki.keymap.del("i", "<Esc>", { buffer = buf })
   win:close()
 end, { buffer = buf })
 ```
 
 ---
 
-### `maki.keymap.del()` {#maki-keymap-del}
+### `llamaki.keymap.del()` {#llamaki-keymap-del}
 
 ```lua
-maki.keymap.del({mode}, {lhs}, {opts?})
+llamaki.keymap.del({mode}, {lhs}, {opts?})
 ```
 
 Remove your plugin's binding for {lhs} in {mode}, like `vim.keymap.del`.
@@ -4387,15 +4388,15 @@ Throws on an invalid mode or key.
 **Example:**
 
 ```lua
-maki.keymap.del({ "n", "i" }, "<C-t>")
+llamaki.keymap.del({ "n", "i" }, "<C-t>")
 ```
 
 ---
 
-### `maki.keymap.normalize()` {#maki-keymap-normalize}
+### `llamaki.keymap.normalize()` {#llamaki-keymap-normalize}
 
 ```lua
-maki.keymap.normalize({lhs})
+llamaki.keymap.normalize({lhs})
 ```
 
 Canonical spelling of {lhs}. Accepts every spelling `set` accepts and
@@ -4410,11 +4411,11 @@ returns the string a `key` event carries.
 **Example:**
 
 ```lua
-local canon = maki.keymap.normalize("<Enter>")  -- "<CR>"
+local canon = llamaki.keymap.normalize("<Enter>")  -- "<CR>"
 ```
 
 
-## maki.log {#maki-log}
+## llamaki-log {#llamaki-log}
 
 Structured logging for plugins.
 
@@ -4422,16 +4423,16 @@ Each call emits a tracing event tagged with the calling plugin's name.
 Messages show up in maki's log output, which you can view with `maki --log`.
 
 ```lua
-maki.log.info("ready")
-maki.log.warn("something looks off")
+llamaki.log.info("ready")
+llamaki.log.warn("something looks off")
 ```
 
 ---
 
-### `maki.log.debug()` {#maki-log-debug}
+### `llamaki.log.debug()` {#llamaki-log-debug}
 
 ```lua
-maki.log.debug({msg})
+llamaki.log.debug({msg})
 ```
 
 Emit a DEBUG-level log message. Useful for development and troubleshooting.
@@ -4444,15 +4445,15 @@ The message is tagged with the plugin name automatically.
 **Example:**
 
 ```lua
-maki.log.debug("loaded " .. #items .. " items")
+llamaki.log.debug("loaded " .. #items .. " items")
 ```
 
 ---
 
-### `maki.log.info()` {#maki-log-info}
+### `llamaki.log.info()` {#llamaki-log-info}
 
 ```lua
-maki.log.info({msg})
+llamaki.log.info({msg})
 ```
 
 Emit an INFO-level log message. Good for normal operational events.
@@ -4464,15 +4465,15 @@ Emit an INFO-level log message. Good for normal operational events.
 **Example:**
 
 ```lua
-maki.log.info("plugin initialized")
+llamaki.log.info("plugin initialized")
 ```
 
 ---
 
-### `maki.log.warn()` {#maki-log-warn}
+### `llamaki.log.warn()` {#llamaki-log-warn}
 
 ```lua
-maki.log.warn({msg})
+llamaki.log.warn({msg})
 ```
 
 Emit a WARN-level log message. Use for recoverable problems.
@@ -4484,15 +4485,15 @@ Emit a WARN-level log message. Use for recoverable problems.
 **Example:**
 
 ```lua
-maki.log.warn("config file missing, using defaults")
+llamaki.log.warn("config file missing, using defaults")
 ```
 
 ---
 
-### `maki.log.error()` {#maki-log-error}
+### `llamaki.log.error()` {#llamaki-log-error}
 
 ```lua
-maki.log.error({msg})
+llamaki.log.error({msg})
 ```
 
 Emit an ERROR-level log message. Use for failures that need attention.
@@ -4504,11 +4505,11 @@ Emit an ERROR-level log message. Use for failures that need attention.
 **Example:**
 
 ```lua
-maki.log.error("failed to connect to API")
+llamaki.log.error("failed to connect to API")
 ```
 
 
-## maki.model {#maki-model}
+## llamaki-model {#llamaki-model}
 
 The model behind the focused session. Good for a keybind that flips
 between your two go-to models, or lifts thinking for one hard question.
@@ -4517,10 +4518,10 @@ Without an interactive UI every function returns
 
 ---
 
-### `maki.model.get()` {#maki-model-get}
+### `llamaki.model.get()` {#llamaki-model-get}
 
 ```lua
-maki.model.get()
+llamaki.model.get()
 ```
 
 Reads the focused session's model, thinking level, and fast mode.
@@ -4552,7 +4553,7 @@ differ from the provider fallback.
 **Example:**
 
 ```lua
-local m = maki.model.get()
+local m = llamaki.model.get()
 if m.spec ~= "anthropic/claude-opus-4-6" then ... end
 for _, option in ipairs(m.thinking_options) do
   print(option.name, option.tokens, option.sends)
@@ -4561,10 +4562,10 @@ end
 
 ---
 
-### `maki.model.available()` {#maki-model-available}
+### `llamaki.model.available()` {#llamaki-model-available}
 
 ```lua
-maki.model.available()
+llamaki.model.available()
 ```
 
 Lists the model specs you can switch to: what the providers you are logged
@@ -4576,15 +4577,15 @@ background at startup, so right after launch it can still be empty.
 **Example:**
 
 ```lua
-local specs = maki.model.available()
+local specs = llamaki.model.available()
 ```
 
 ---
 
-### `maki.model.set()` {#maki-model-set}
+### `llamaki.model.set()` {#llamaki-model-set}
 
 ```lua
-maki.model.set({opts})
+llamaki.model.set({opts})
 ```
 
 Switches the focused session's model, thinking level, or fast mode. Fields
@@ -4608,17 +4609,17 @@ Requires the `session_settings` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-maki.model.set("anthropic/claude-opus-4-6")
-maki.model.set({ spec = "zai/glm-5", thinking = "high" })
-maki.keymap.set({ "n", "i" }, "<M-t>", function() maki.model.set({ thinking = "" }) end)
+llamaki.model.set("anthropic/claude-opus-4-6")
+llamaki.model.set({ spec = "zai/glm-5", thinking = "high" })
+llamaki.keymap.set({ "n", "i" }, "<M-t>", function() llamaki.model.set({ thinking = "" }) end)
 ```
 
 ---
 
-### `maki.model.tier()` {#maki-model-tier}
+### `llamaki.model.tier()` {#llamaki-model-tier}
 
 ```lua
-maki.model.tier({name}, {provider?})
+llamaki.model.tier({name}, {provider?})
 ```
 
 The model maki uses for a tier, the same one a subagent asking for that
@@ -4647,16 +4648,16 @@ like `get`, this cannot run in a callback that must not yield.
 **Example:**
 
 ```lua
-local m = maki.model.tier("weak", maki.model.get().provider)
-if m then maki.model.set(m.spec) end
+local m = llamaki.model.tier("weak", llamaki.model.get().provider)
+if m then llamaki.model.set(m.spec) end
 ```
 
 ---
 
-### `maki.model.info()` {#maki-model-info}
+### `llamaki.model.info()` {#llamaki-model-info}
 
 ```lua
-maki.model.info({spec})
+llamaki.model.info({spec})
 ```
 
 Resolve a model spec to everything maki knows about it: identity, tier,
@@ -4701,12 +4702,12 @@ works from slash commands and headless embeddings.
 **Example:**
 
 ```lua
-local m, err = maki.model.info("anthropic/claude-opus-4-6")
+local m, err = llamaki.model.info("anthropic/claude-opus-4-6")
 if m and m.subsidised_by then print(m.subsidised_by, m.pricing.input) end
 ```
 
 
-## maki.net {#maki-net}
+## llamaki-net {#llamaki-net}
 
 HTTP, plain TCP, and Unix sockets for plugins.
 
@@ -4714,7 +4715,7 @@ HTTP, plain TCP, and Unix sockets for plugins.
 and metadata IP addresses are blocked to prevent SSRF, including
 after a redirect. Hosts listed in the `net.allowed_private_hosts` config
 option are exempt, and so is a provider plugin's own origin (see
-`maki.net.request`). Failed requests (5xx) are retried automatically.
+`llamaki.net.request`). Failed requests (5xx) are retried automatically.
 
 Requests reuse a pool of clients, so calls to the same host share one
 keep-alive connection rather than pay a fresh handshake each time.
@@ -4727,16 +4728,16 @@ lists in `net_hosts`.
 `socat` already reaches every local socket.
 
 ```lua
-local res, err = maki.net.request("https://example.com")
+local res, err = llamaki.net.request("https://example.com")
 if res then print(res.body) end
 ```
 
 ---
 
-### `maki.net.request()` {#maki-net-request}
+### `llamaki.net.request()` {#llamaki-net-request}
 
 ```lua
-maki.net.request({url}, {opts?})
+llamaki.net.request({url}, {opts?})
 ```
 
 Make an HTTP request and return the response body. Plain `http://`
@@ -4770,9 +4771,9 @@ response's headers under lowercase names, as in
 `res.headers["retry-after"]`. Repeated headers are joined with `, `,
 which breaks `set-cookie`. A compressed response arrives decoded, without
 its `content-encoding` and `content-length`. A failed response can go
-straight to `maki.provider.http_error`.
+straight to `llamaki.provider.http_error`.
 `body` holds the raw bytes, so a binary download can go straight to
-`maki.fs.write`. Tool results and `maki.text.html_to_markdown` turn
+`llamaki.fs.write`. Tool results and `llamaki.text.html_to_markdown` turn
 invalid UTF-8 into U+FFFD.
 
 Requires the `net` [plugin permission](#plugin-permissions).
@@ -4787,7 +4788,7 @@ Requires the `net` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local res, err = maki.net.request("https://httpbin.org/get")
+local res, err = llamaki.net.request("https://httpbin.org/get")
 if err then
   print("failed: " .. err)
 else
@@ -4797,10 +4798,10 @@ end
 
 ---
 
-### `maki.net.connect()` {#maki-net-connect}
+### `llamaki.net.connect()` {#llamaki-net-connect}
 
 ```lua
-maki.net.connect({host}, {port}, {opts?})
+llamaki.net.connect({host}, {port}, {opts?})
 ```
 
 Open a plain TCP connection to {host}:{port}, such as a dashboard or a
@@ -4812,7 +4813,7 @@ nothing. Private and loopback addresses are blocked like in `request`,
 unless `net.allowed_private_hosts` allows them.
 
 `read` and `write` yield, so a connection that stays open belongs in a
-`maki.async.spawn` task. It closes on `conn:close()`, when the handle is
+`llamaki.async.spawn` task. It closes on `conn:close()`, when the handle is
 garbage collected, and when the plugin unloads.
 
 {opts} fields:
@@ -4827,14 +4828,14 @@ Requires the `net` [plugin permission](#plugin-permissions).
 - `{port}` (`integer`) Port to connect to.
 - `{opts?}` (`table?`) Options (see above).
 
-**Returns:** ([`maki.net.Conn?`](#maki-net-Conn), `string?`) The connection, or nil plus an error string.
+**Returns:** ([`llamaki.net.Conn?`](#llamaki-net-Conn), `string?`) The connection, or nil plus an error string.
 
 **Example:**
 
 ```lua
-maki.async.spawn(function()
-  local conn, err = maki.net.connect("127.0.0.1", 7777)
-  if not conn then return maki.log.error(err) end
+llamaki.async.spawn(function()
+  local conn, err = llamaki.net.connect("127.0.0.1", 7777)
+  if not conn then return llamaki.log.error(err) end
   conn:write("hello\n")
   while true do
     local chunk = conn:read()
@@ -4847,10 +4848,10 @@ end)
 
 ---
 
-### `maki.net.connect_unix()` {#maki-net-connect_unix}
+### `llamaki.net.connect_unix()` {#llamaki-net-connect_unix}
 
 ```lua
-maki.net.connect_unix({path}, {opts?})
+llamaki.net.connect_unix({path}, {opts?})
 ```
 
 Connect to the Unix socket at {path}.
@@ -4866,14 +4867,14 @@ Requires the `run` [plugin permission](#plugin-permissions).
 - `{path}` (`string`) Absolute path of the socket, or one starting with `~/`.
 - `{opts?}` (`table?`) Options (see above).
 
-**Returns:** ([`maki.net.Conn?`](#maki-net-Conn), `string?`) The connection, or nil plus an error string.
+**Returns:** ([`llamaki.net.Conn?`](#llamaki-net-Conn), `string?`) The connection, or nil plus an error string.
 
 **Example:**
 
 ```lua
-maki.async.spawn(function()
-  local conn, err = maki.net.connect_unix("/run/user/1000/app/control.sock")
-  if not conn then return maki.log.error(err) end
+llamaki.async.spawn(function()
+  local conn, err = llamaki.net.connect_unix("/run/user/1000/app/control.sock")
+  if not conn then return llamaki.log.error(err) end
   conn:write("status\n")
   print(conn:read())
   conn:close()
@@ -4882,10 +4883,10 @@ end)
 
 ---
 
-### `maki.net.listen_unix()` {#maki-net-listen_unix}
+### `llamaki.net.listen_unix()` {#llamaki-net-listen_unix}
 
 ```lua
-maki.net.listen_unix({path})
+llamaki.net.listen_unix({path})
 ```
 
 Listen on the Unix socket at {path}.
@@ -4901,13 +4902,13 @@ Requires the `run` [plugin permission](#plugin-permissions).
 
 - `{path}` (`string`) Absolute path of the socket, or one starting with `~/`.
 
-**Returns:** ([`maki.net.Listener?`](#maki-net-Listener), `string?`) The listener, or nil plus an error string.
+**Returns:** ([`llamaki.net.Listener?`](#llamaki-net-Listener), `string?`) The listener, or nil plus an error string.
 
 **Example:**
 
 ```lua
-maki.async.spawn(function()
-  local listener = assert(maki.net.listen_unix("/run/user/1000/app/inbox.sock"))
+llamaki.async.spawn(function()
+  local listener = assert(llamaki.net.listen_unix("/run/user/1000/app/inbox.sock"))
   while true do
     local conn = listener:accept()
     if not conn then break end
@@ -4918,10 +4919,10 @@ end)
 ```
 
 
-## maki.net.Conn {#maki-net-Conn}
+## llamaki-net-Conn {#llamaki-net-Conn}
 
-A TCP or Unix socket connection, from `maki.net.connect`,
-`maki.net.connect_unix` or `Listener:accept`.
+A TCP or Unix socket connection, from `llamaki.net.connect`,
+`llamaki.net.connect_unix` or `Listener:accept`.
 
 `read` and `write` yield until done and can run at the same time.
 The connection closes on `:close()`, when the handle is garbage
@@ -4947,7 +4948,7 @@ an error. A read and a write can run at the same time.
 
 ```lua
 local chunk, err = conn:read()
-if err then return maki.log.error(err) end
+if err then return llamaki.log.error(err) end
 if not chunk then print("peer closed") end
 ```
 
@@ -4973,8 +4974,8 @@ because the peer would read the next write as the rest of the cut one.
 **Example:**
 
 ```lua
-local ok, err = conn:write(maki.json.encode(msg) .. "\n")
-if not ok then return maki.log.error(err) end
+local ok, err = conn:write(llamaki.json.encode(msg) .. "\n")
+if not ok then return llamaki.log.error(err) end
 ```
 
 ---
@@ -4989,9 +4990,9 @@ Close the connection. A read or write in flight ends with an error.
 Extra calls do nothing.
 
 
-## maki.net.Listener {#maki-net-Listener}
+## llamaki-net-Listener {#llamaki-net-Listener}
 
-A Unix socket listener opened by `maki.net.listen_unix`.
+A Unix socket listener opened by `llamaki.net.listen_unix`.
 
 It closes and removes its socket file on `:close()`, when the handle
 is garbage collected, and when the plugin unloads.
@@ -5009,13 +5010,13 @@ once the listener is closed, also when it closes during the wait.
 Only one `accept` at a time: a second one while one waits returns an
 error.
 
-**Returns:** ([`maki.net.Conn?`](#maki-net-Conn), `string?`) The connection, nil plus an error string, or nil, nil once closed.
+**Returns:** ([`llamaki.net.Conn?`](#llamaki-net-Conn), `string?`) The connection, nil plus an error string, or nil, nil once closed.
 
 **Example:**
 
 ```lua
 local conn, err = listener:accept()
-if err then return maki.log.error(err) end
+if err then return llamaki.log.error(err) end
 if not conn then print("listener closed") end
 ```
 
@@ -5031,7 +5032,7 @@ Stop listening and remove the socket file. A pending `accept` returns
 `nil, nil`. Extra calls do nothing.
 
 
-## maki.provider {#maki-provider}
+## llamaki-provider {#llamaki-provider}
 
 Providers implemented in Lua.
 
@@ -5041,7 +5042,7 @@ accounting. The [Providers guide](/docs/providers/#plugin-providers)
 covers writing one.
 
 ```lua
-maki.provider.register({
+llamaki.provider.register({
   slug = "acme",
   display_name = "Acme",
   codec = "openai",
@@ -5053,10 +5054,10 @@ maki.provider.register({
 
 ---
 
-### `maki.provider.register()` {#maki-provider-register}
+### `llamaki.provider.register()` {#llamaki-provider-register}
 
 ```lua
-maki.provider.register({spec})
+llamaki.provider.register({spec})
 ```
 
 Register a provider this plugin implements. Its models are addressed as
@@ -5091,7 +5092,7 @@ Every hook is optional and gets a `ctx` table as its first argument:
   plus an error the hook can return as its own.
 
 A hook fails by returning `nil, err`, with `err` from `ctx.get_json` or
-`maki.provider.http_error`. Maki then retries and honours `retry-after` as
+`llamaki.provider.http_error`. Maki then retries and honours `retry-after` as
 it does for a built-in provider.
 
 {spec} fields:
@@ -5233,7 +5234,7 @@ Requires the `net` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-maki.provider.register({
+llamaki.provider.register({
   slug = "acme",
   display_name = "Acme",
   codec = "openai",
@@ -5242,7 +5243,7 @@ maki.provider.register({
     { prefixes = { "acme-large" }, tier = "strong", context_window = 200000 },
   },
   auth = function(ctx)
-    local creds = maki.provider.auth.get(ctx.slug) or {}
+    local creds = llamaki.provider.auth.get(ctx.slug) or {}
     return { headers = { Authorization = "Bearer " .. (creds.token or "") } }
   end,
 })
@@ -5250,10 +5251,10 @@ maki.provider.register({
 
 ---
 
-### `maki.provider.is_selected()` {#maki-provider-is_selected}
+### `llamaki.provider.is_selected()` {#llamaki-provider-is_selected}
 
 ```lua
-maki.provider.is_selected({slug})
+llamaki.provider.is_selected({slug})
 ```
 
 Whether this package was granted {slug}: the manifest lists it under
@@ -5269,10 +5270,10 @@ select; it now answers from the same list.
 
 ---
 
-### `maki.provider.usage()` {#maki-provider-usage}
+### `llamaki.provider.usage()` {#llamaki-provider-usage}
 
 ```lua
-maki.provider.usage({slug})
+llamaki.provider.usage({slug})
 ```
 
 The provider's own usage limits, the data behind `/usage`. A limit carries
@@ -5298,23 +5299,23 @@ space its calls out.
 **Example:**
 
 ```lua
-local usage, err = maki.provider.usage("zai")
+local usage, err = llamaki.provider.usage("zai")
 if usage then
   for _, limit in ipairs(usage.limits or {}) do
-    maki.log.info(limit.label .. " " .. tostring(limit.percentage) .. "%")
+    llamaki.log.info(limit.label .. " " .. tostring(limit.percentage) .. "%")
   end
 end
 ```
 
 ---
 
-### `maki.provider.http_error()` {#maki-provider-http_error}
+### `llamaki.provider.http_error()` {#llamaki-provider-http_error}
 
 ```lua
-maki.provider.http_error({res})
+llamaki.provider.http_error({res})
 ```
 
-Turn a failed `maki.net.request` response into a provider error. A hook
+Turn a failed `llamaki.net.request` response into a provider error. A hook
 returns it as `return nil, err`, and Maki handles it like a built-in
 provider's failure: a 429 or 5xx is retried and `retry-after` sets the
 wait. A hook that raises instead fails as a broken hook.
@@ -5334,16 +5335,16 @@ wait. A hook that raises instead fails as a broken hook.
 
 ```lua
 fetch_usage = function(ctx)
-  local res = assert(maki.net.request(ctx.base_url .. "/usage", { headers = ctx.headers }))
+  local res = assert(llamaki.net.request(ctx.base_url .. "/usage", { headers = ctx.headers }))
   if res.status ~= 200 then
-    return nil, maki.provider.http_error(res)
+    return nil, llamaki.provider.http_error(res)
   end
   return { limits = {} }
 end
 ```
 
 
-## maki.provider.auth {#maki-provider-auth}
+## llamaki-provider-auth {#llamaki-provider-auth}
 
 Credential storage for the providers this plugin registered.
 
@@ -5353,17 +5354,17 @@ writes and a lock against other Maki processes. The plugin decides what
 goes in it. A plugin can only reach slugs it registered itself.
 
 ```lua
-maki.provider.auth.set("acme", { access_token = tok, expires = when })
-local creds = maki.provider.auth.get("acme")
-maki.provider.auth.clear("acme")
+llamaki.provider.auth.set("acme", { access_token = tok, expires = when })
+local creds = llamaki.provider.auth.get("acme")
+llamaki.provider.auth.clear("acme")
 ```
 
 ---
 
-### `maki.provider.auth.get()` {#maki-provider-auth-get}
+### `llamaki.provider.auth.get()` {#llamaki-provider-auth-get}
 
 ```lua
-maki.provider.auth.get({slug})
+llamaki.provider.auth.get({slug})
 ```
 
 Read the credentials this plugin stored for one of its providers. Returns
@@ -5381,16 +5382,16 @@ like a `table.sort` comparator or a metamethod.
 **Example:**
 
 ```lua
-local creds = maki.provider.auth.get("acme")
+local creds = llamaki.provider.auth.get("acme")
 if creds then print(creds.access_token) end
 ```
 
 ---
 
-### `maki.provider.auth.set()` {#maki-provider-auth-set}
+### `llamaki.provider.auth.set()` {#llamaki-provider-auth-set}
 
 ```lua
-maki.provider.auth.set({slug}, {credentials})
+llamaki.provider.auth.set({slug}, {credentials})
 ```
 
 Store credentials for one of this plugin's providers, replacing what was
@@ -5407,16 +5408,16 @@ An `auth` hook can call it to save a refreshed token.
 **Example:**
 
 ```lua
-local ok, err = maki.provider.auth.set("acme", { access_token = token })
-if not ok then maki.log.error(err) end
+local ok, err = llamaki.provider.auth.set("acme", { access_token = token })
+if not ok then llamaki.log.error(err) end
 ```
 
 ---
 
-### `maki.provider.auth.clear()` {#maki-provider-auth-clear}
+### `llamaki.provider.auth.clear()` {#llamaki-provider-auth-clear}
 
 ```lua
-maki.provider.auth.clear({slug})
+llamaki.provider.auth.clear({slug})
 ```
 
 Forget the credentials stored for one of this plugin's providers.
@@ -5430,11 +5431,11 @@ Forget the credentials stored for one of this plugin's providers.
 **Example:**
 
 ```lua
-maki.provider.auth.clear("acme")
+llamaki.provider.auth.clear("acme")
 ```
 
 
-## maki.session {#maki-session}
+## llamaki-session {#llamaki-session}
 
 Host session primitives. The interactive UI can run several sessions
 at once. These functions list, create, focus, rename, and delete them.
@@ -5447,10 +5448,10 @@ focused session, so there `current` fails and the read functions need
 
 ---
 
-### `maki.session.list()` {#maki-session-list}
+### `llamaki.session.list()` {#llamaki-session-list}
 
 ```lua
-maki.session.list()
+llamaki.session.list()
 ```
 
 Lists sessions stored for the current project. Answered from a
@@ -5461,15 +5462,15 @@ background scan, so a slow disk never blocks the UI.
 **Example:**
 
 ```lua
-local stored, err = maki.session.list()
+local stored, err = llamaki.session.list()
 ```
 
 ---
 
-### `maki.session.live()` {#maki-session-live}
+### `llamaki.session.live()` {#llamaki-session-live}
 
 ```lua
-maki.session.live()
+llamaki.session.live()
 ```
 
 Lists the sessions currently running in this UI. Status is "working",
@@ -5486,15 +5487,15 @@ open.
 **Example:**
 
 ```lua
-local live, err = maki.session.live()
+local live, err = llamaki.session.live()
 ```
 
 ---
 
-### `maki.session.current()` {#maki-session-current}
+### `llamaki.session.current()` {#llamaki-session-current}
 
 ```lua
-maki.session.current()
+llamaki.session.current()
 ```
 
 Returns the id of the focused session. Under `maki -p` and the sdk,
@@ -5505,15 +5506,15 @@ that is the one session they run.
 **Example:**
 
 ```lua
-local id = maki.session.current()
+local id = llamaki.session.current()
 ```
 
 ---
 
-### `maki.session.read()` {#maki-session-read}
+### `llamaki.session.read()` {#llamaki-session-read}
 
 ```lua
-maki.session.read({opts?})
+llamaki.session.read({opts?})
 ```
 
 One-call snapshot of a session: queue, usage, context, cost, mode, and
@@ -5522,7 +5523,7 @@ background tab, or a stored session nothing has open.
 
 Metadata only, so it needs no permission. Not to be confused with the
 `session_read` permission, which guards transcript content
-(`maki.session.export`, `maki.session.messages`).
+(`llamaki.session.export`, `llamaki.session.messages`).
 
 The returned table:
 ```text
@@ -5546,7 +5547,7 @@ one it was saved with, resolved only when it opens.
 `usage` and `cost` include subagent spend. `context_size` is the main
 session's own, since a subagent runs its own window. There is no
 `list_cost` here: the un-subsidised total for a run arrives on the
-`TurnEnd` autocmd, and `maki.model.info` carries the rates behind it.
+`TurnEnd` autocmd, and `llamaki.model.info` carries the rates behind it.
 
 **Parameters:**
 
@@ -5557,36 +5558,36 @@ session's own, since a subagent runs its own window. There is no
 **Example:**
 
 ```lua
-local s = maki.session.read()
+local s = llamaki.session.read()
 if s.context_size > s.context_window * 0.8 then
-  maki.notify("context is nearly full")
+  llamaki.notify("context is nearly full")
 end
 ```
 
 ---
 
-### `maki.session.export()` {#maki-session-export}
+### `llamaki.session.export()` {#llamaki-session-export}
 
 ```lua
-maki.session.export({opts?})
+llamaki.session.export({opts?})
 ```
 
 Reads a session as the document `maki session export` prints, the same
-table `maki.session.new` takes back:
+table `llamaki.session.new` takes back:
 
 ```text
 { format, model, mode, thinking, fast, title, facts, messages }
 ```
 
-`messages` is what `maki.session.messages` returns. `facts` is the date,
+`messages` is what `llamaki.session.messages` returns. `facts` is the date,
 working directory, model, instructions and hints the model was last told,
 nil when the session never ran. A live session is read from memory,
 unsaved messages included, any other from disk without claiming it, so a
 session another maki has open can be read too.
 
-JSON null comes back as `maki.NIL` and arrays are tagged, so
-`maki.session.export(...)` encodes to the same document as the CLI file.
-Copy it with `maki.deepcopy` before editing, which keeps both intact.
+JSON null comes back as `llamaki.NIL` and arrays are tagged, so
+`llamaki.session.export(...)` encodes to the same document as the CLI file.
+Copy it with `llamaki.deepcopy` before editing, which keeps both intact.
 
 Requires the `session_read` [plugin permission](#plugin-permissions).
 
@@ -5599,16 +5600,16 @@ Requires the `session_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local doc = assert(maki.session.export({ session = maki.session.current() }))
-maki.fs.write("/tmp/session.json", maki.json.encode(doc))
+local doc = assert(llamaki.session.export({ session = llamaki.session.current() }))
+llamaki.fs.write("/tmp/session.json", llamaki.json.encode(doc))
 ```
 
 ---
 
-### `maki.session.messages()` {#maki-session-messages}
+### `llamaki.session.messages()` {#llamaki-session-messages}
 
 ```lua
-maki.session.messages({opts?})
+llamaki.session.messages({opts?})
 ```
 
 Reads a session's transcript, oldest first: everything the model has
@@ -5622,7 +5623,7 @@ Each message has the same shape as in the session file:
 
 `kind` is `"turn"` for something the user or the model said,
 `"observation"` for a report sent to the model as a user message, like
-`maki.session.notify`, and `"context_update"` for a change since the
+`llamaki.session.notify`, and `"context_update"` for a change since the
 system prompt was built (date, model, plan mode, ...), which carries the
 changed `facts`. `display_text` is what the UI shows instead of the
 content: nil shows the content, `""` hides the message (a nudge, a
@@ -5641,12 +5642,12 @@ milliseconds, and nil for messages saved before the field existed.
 { type = "redacted_thinking", data }
 { type = "tool_use", id, name, input, thought_signature? }
 { type = "tool_result", tool_use_id, content, is_error?, loaded_tools? }
-{ type = "image", source = maki.image.Image }
+{ type = "image", source = llamaki.image.Image }
 ```
 
 `signature`, `thought_signature`, `data` and `loaded_tools` are opaque:
 pass them through untouched. A block type this build does not know comes
-as its raw table. JSON null is `maki.NIL`.
+as its raw table. JSON null is `llamaki.NIL`.
 
 A live session is read from memory, unsaved messages included, any other
 from disk.
@@ -5666,7 +5667,7 @@ Requires the `session_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local msgs = maki.session.messages({ last = 1 })
+local msgs = llamaki.session.messages({ last = 1 })
 local last = msgs and msgs[1]
 if last and last.role == "assistant" and last.content[1].type == "text" then
   print(last.content[1].text)
@@ -5675,10 +5676,10 @@ end
 
 ---
 
-### `maki.session.windows()` {#maki-session-windows}
+### `llamaki.session.windows()` {#llamaki-session-windows}
 
 ```lua
-maki.session.windows({opts?})
+llamaki.session.windows({opts?})
 ```
 
 Lists a session's transcript windows, newest first. `[1]` is the current
@@ -5707,17 +5708,17 @@ Requires the `session_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-for _, window in ipairs(assert(maki.session.windows())) do
+for _, window in ipairs(assert(llamaki.session.windows())) do
   print(window.id, window.kind, window.created_at)
 end
 ```
 
 ---
 
-### `maki.session.subagents()` {#maki-session-subagents}
+### `llamaki.session.subagents()` {#llamaki-session-subagents}
 
 ```lua
-maki.session.subagents({opts?})
+llamaki.session.subagents({opts?})
 ```
 
 Reads the subagent transcripts of one window, in spawn order. A
@@ -5730,7 +5731,7 @@ Each entry is:
   nr,       -- 1-based number in the stored subagent list. Can skip
             -- numbers and repeat across windows, so key on `id`
   name,     -- the task description that spawned it, or "subagent"
-  messages, -- same shape as `maki.session.messages`
+  messages, -- same shape as `llamaki.session.messages`
 }
 ```
 
@@ -5752,17 +5753,17 @@ Requires the `session_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-for _, sub in ipairs(assert(maki.session.subagents())) do
+for _, sub in ipairs(assert(llamaki.session.subagents())) do
   print(sub.id, sub.nr, sub.name, #sub.messages)
 end
 ```
 
 ---
 
-### `maki.session.focus()` {#maki-session-focus}
+### `llamaki.session.focus()` {#llamaki-session-focus}
 
 ```lua
-maki.session.focus({id})
+llamaki.session.focus({id})
 ```
 
 Switches the UI to the session with {id}.
@@ -5776,15 +5777,15 @@ Switches the UI to the session with {id}.
 **Example:**
 
 ```lua
-local _, err = maki.session.focus(id)
+local _, err = llamaki.session.focus(id)
 ```
 
 ---
 
-### `maki.session.delete()` {#maki-session-delete}
+### `llamaki.session.delete()` {#llamaki-session-delete}
 
 ```lua
-maki.session.delete({id})
+llamaki.session.delete({id})
 ```
 
 Deletes a session and its stored history, cancelling it first if it
@@ -5801,18 +5802,18 @@ Requires the `session_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local _, err = maki.session.delete(id)
+local _, err = llamaki.session.delete(id)
 ```
 
 ---
 
-### `maki.session.new()` {#maki-session-new}
+### `llamaki.session.new()` {#llamaki-session-new}
 
 ```lua
-maki.session.new({opts?})
+llamaki.session.new({opts?})
 ```
 
-Creates a session from the document `maki.session.export` returns, or
+Creates a session from the document `llamaki.session.export` returns, or
 from nothing.
 
 Whatever the document leaves out is what a new tab would get: in the TUI
@@ -5824,7 +5825,7 @@ opens on the default model. A document with messages gets no permissions
 like `Ctrl-N`, which keeps the focused tab's `yolo`.
 
 Without `prompt` or `focus` the session is only stored, and
-`maki.session.focus(id)` opens it later. With either it opens in a tab.
+`llamaki.session.focus(id)` opens it later. With either it opens in a tab.
 A session is only stored once it has messages, so storing a document
 with none left after repair fails. Pass `focus` to open a blank one
 instead.
@@ -5842,10 +5843,10 @@ are bound to a system prompt the new session will not have. `model` is
 stored as given and resolved when the session opens, falling back with a
 warning like any resume.
 
-Image sources may be a `maki.image.Image` or the
-`{ type = "base64", media_type, data }` table `maki.json` gives. An empty
+Image sources may be a `llamaki.image.Image` or the
+`{ type = "base64", media_type, data }` table `llamaki.json` gives. An empty
 table where a list belongs (`messages`, a message's `content`) is refused,
-since nothing tells it from an empty object: copy with `maki.deepcopy`,
+since nothing tells it from an empty object: copy with `llamaki.deepcopy`,
 which keeps the tag. Fields `new` does not know are ignored.
 
 Requires the `session_write` [plugin permission](#plugin-permissions).
@@ -5875,19 +5876,19 @@ Requires the `session_write` [plugin permission](#plugin-permissions).
 
 ```lua
 -- copy a session, keeping it in the background
-local doc = assert(maki.session.export({ session = id }))
-local copy, err = maki.session.new(doc)
+local doc = assert(llamaki.session.export({ session = id }))
+local copy, err = llamaki.session.new(doc)
 
 -- start a fresh one right away
-local id, err = maki.session.new({ prompt = "fix the tests", focus = true })
+local id, err = llamaki.session.new({ prompt = "fix the tests", focus = true })
 ```
 
 ---
 
-### `maki.session.prompt()` {#maki-session-prompt}
+### `llamaki.session.prompt()` {#llamaki-session-prompt}
 
 ```lua
-maki.session.prompt({text}, {opts?})
+llamaki.session.prompt({text}, {opts?})
 ```
 
 Sends {text} as a regular user prompt to a live session. The text is
@@ -5908,15 +5909,15 @@ Requires the `agent` and `session_write` [plugin permissions](#plugin-permission
 **Example:**
 
 ```lua
-local state, err = maki.session.prompt("run the tests", { session = id })
+local state, err = llamaki.session.prompt("run the tests", { session = id })
 ```
 
 ---
 
-### `maki.session.notify()` {#maki-session-notify}
+### `llamaki.session.notify()` {#llamaki-session-notify}
 
 ```lua
-maki.session.notify({text}, {opts?})
+llamaki.session.notify({text}, {opts?})
 ```
 
 Reports {text} to a live session or one of its subagents without creating
@@ -5943,15 +5944,15 @@ Requires the `session_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-maki.session.notify("[monitor] deploy failed", { session = id, wake = true })
+llamaki.session.notify("[monitor] deploy failed", { session = id, wake = true })
 ```
 
 ---
 
-### `maki.session.set_mode()` {#maki-session-set_mode}
+### `llamaki.session.set_mode()` {#llamaki-session-set_mode}
 
 ```lua
-maki.session.set_mode({mode}, {opts?})
+llamaki.session.set_mode({mode}, {opts?})
 ```
 
 Switches a live session between plan and build mode. Entering plan mode
@@ -5973,16 +5974,16 @@ Requires the `session_settings` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-maki.session.set_mode("build", { session = opts.session })
-maki.session.prompt("Implement the plan at `" .. opts.path .. "`.", { session = opts.session })
+llamaki.session.set_mode("build", { session = opts.session })
+llamaki.session.prompt("Implement the plan at `" .. opts.path .. "`.", { session = opts.session })
 ```
 
 ---
 
-### `maki.session.request_compact()` {#maki-session-request_compact}
+### `llamaki.session.request_compact()` {#llamaki-session-request_compact}
 
 ```lua
-maki.session.request_compact({opts?})
+llamaki.session.request_compact({opts?})
 ```
 
 Asks a live session to compact its history, like `/compact`.
@@ -6009,7 +6010,7 @@ Requires the `agent` and `session_write` [plugin permissions](#plugin-permission
 **Example:**
 
 ```lua
-maki.session.request_compact({
+llamaki.session.request_compact({
   session = ctx:session_id(),
   instructions = "keep the failing test names",
 })
@@ -6017,10 +6018,10 @@ maki.session.request_compact({
 
 ---
 
-### `maki.session.set_title()` {#maki-session-set_title}
+### `llamaki.session.set_title()` {#llamaki-session-set_title}
 
 ```lua
-maki.session.set_title({opts})
+llamaki.session.set_title({opts})
 ```
 
 Renames a session, live or stored.
@@ -6037,20 +6038,20 @@ Requires the `session_settings` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local _, err = maki.session.set_title({ id = id, title = "refactor" })
+local _, err = llamaki.session.set_title({ id = id, title = "refactor" })
 ```
 
 ---
 
-### `maki.session.data_dir()` {#maki-session-data_dir}
+### `llamaki.session.data_dir()` {#llamaki-session-data_dir}
 
 ```lua
-maki.session.data_dir({opts?})
+llamaki.session.data_dir({opts?})
 ```
 
 Returns this plugin's data directory for a session,
 `state/sessions/data/<session>/<plugin>/`. Deleting the session deletes
-it. The directory may not exist yet, so create it with `maki.fs.mkdir`
+it. The directory may not exist yet, so create it with `llamaki.fs.mkdir`
 before the first write. Writing there needs `fs_write` like any other path.
 
 **Parameters:**
@@ -6065,17 +6066,17 @@ before the first write. Writing there needs `fs_write` like any other path.
 **Example:**
 
 ```lua
-local dir, err = maki.session.data_dir()
+local dir, err = llamaki.session.data_dir()
 if dir then
-  maki.fs.mkdir(dir, { parents = true })
-  maki.fs.write(maki.fs.joinpath(dir, "scratch.md"), text)
+  llamaki.fs.mkdir(dir, { parents = true })
+  llamaki.fs.write(llamaki.fs.joinpath(dir, "scratch.md"), text)
 end
 ```
 
 
-## maki.Timer {#maki-Timer}
+## llamaki-Timer {#llamaki-Timer}
 
-Handle returned by `maki.defer_fn`. Its `:stop()` cancels the
+Handle returned by `llamaki.defer_fn`. Its `:stop()` cancels the
 callback before it fires, which is what debouncing is built on.
 
 ---
@@ -6092,12 +6093,12 @@ nothing once the callback has already run.
 **Example:**
 
 ```lua
-local h = maki.defer_fn(function() rebuild() end, 300)
+local h = llamaki.defer_fn(function() rebuild() end, 300)
 h:stop()
 ```
 
 
-## maki.task {#maki-task}
+## llamaki-task {#llamaki-task}
 
 The subagents of the focused session and their transcripts. Tasks are
 spawned by the `task` tool and addressed by an id that survives a reload.
@@ -6107,17 +6108,17 @@ handler's ctx: they reach the background tasks its agent moved.
 
 ---
 
-### `maki.task.list()` {#maki-task-list}
+### `llamaki.task.list()` {#llamaki-task-list}
 
 ```lua
-maki.task.list()
+llamaki.task.list()
 ```
 
 Lists the focused session's chats in chat order. Entry 1 is always the main
 chat, with id `"main"` and no `status`: its work is the session's own, and
-`maki.session.live()` already reports that. The rest are subagents: one a
+`llamaki.session.live()` already reports that. The rest are subagents: one a
 tool spawned has its tool call's id, one a plugin opened with
-[maki.agent.session](#maki-agent-session) has its session id and a
+[llamaki.agent.session](#llamaki-agent-session) has its session id and a
 `plugin` field.
 
 **Returns:** (`table|nil`, `string|nil`) Array of `{id, session, name, focused, status?, plugin?,
@@ -6138,17 +6139,17 @@ tool spawned has its tool call's id, one a plugin opened with
 **Example:**
 
 ```lua
-for _, t in ipairs(maki.task.list() or {}) do
+for _, t in ipairs(llamaki.task.list() or {}) do
   print(t.name, t.status or "main")
 end
 ```
 
 ---
 
-### `maki.task.focus()` {#maki-task-focus}
+### `llamaki.task.focus()` {#llamaki-task-focus}
 
 ```lua
-maki.task.focus({id})
+llamaki.task.focus({id})
 ```
 
 Shows a task's transcript, the way the chat cycling keys do. An id from
@@ -6163,15 +6164,15 @@ another session returns an error instead of landing on the wrong task.
 **Example:**
 
 ```lua
-local _, err = maki.task.focus("main")
+local _, err = llamaki.task.focus("main")
 ```
 
 ---
 
-### `maki.task.remove()` {#maki-task-remove}
+### `llamaki.task.remove()` {#llamaki-task-remove}
 
 ```lua
-maki.task.remove({id})
+llamaki.task.remove({id})
 ```
 
 Deletes a finished task and its saved transcript. Refuses the main chat and
@@ -6188,15 +6189,15 @@ Requires the `session_write` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local _, err = maki.task.remove("toolu_01")
+local _, err = llamaki.task.remove("toolu_01")
 ```
 
 ---
 
-### `maki.task.stop()` {#maki-task-stop}
+### `llamaki.task.stop()` {#llamaki-task-stop}
 
 ```lua
-maki.task.stop({id}, {opts})
+llamaki.task.stop({id}, {opts})
 ```
 
 Stops a task in the focused session, the same way Esc in its tab does. A
@@ -6204,8 +6205,8 @@ plugin task can be stopped while idle, even before its first prompt. The
 main chat, a finished task, or an unknown id returns an error.
 
 Only the user may stop a task, so this works in a command the user typed
-or a key they pressed. Tools, hooks, autocmds, `maki.async` tasks, and
-commands run through `maki.api.run_command` get an error instead, or any
+or a key they pressed. Tools, hooks, autocmds, `llamaki.async` tasks, and
+commands run through `llamaki.api.run_command` get an error instead, or any
 plugin could stop work that is not its own.
 
 From a tool handler, `stop(ctx, id)` is the model's stop. It stops a
@@ -6238,17 +6239,17 @@ unknown id returns an error that lists the agent's running tasks.
 **Example:**
 
 ```lua
-local _, err = maki.task.stop(task.id, { session = task.session })
+local _, err = llamaki.task.stop(task.id, { session = task.session })
 -- in a tool handler
-local stopped, err = maki.task.stop(ctx, input.id)
+local stopped, err = llamaki.task.stop(ctx, input.id)
 ```
 
 ---
 
-### `maki.task.send()` {#maki-task-send}
+### `llamaki.task.send()` {#llamaki-task-send}
 
 ```lua
-maki.task.send({ctx}, {id}, {text}, {opts?})
+llamaki.task.send({ctx}, {id}, {text}, {opts?})
 ```
 
 Messages a background subagent that the calling agent moved, the way the
@@ -6281,22 +6282,22 @@ still running in it.
 **Example:**
 
 ```lua
-local sent, err = maki.task.send(ctx, input.id, input.message)
+local sent, err = llamaki.task.send(ctx, input.id, input.message)
 if not sent then return { llm_output = err, is_error = true } end
 return "Message queued for " .. sent.name .. "."
 ```
 
 ---
 
-### `maki.task.messages()` {#maki-task-messages}
+### `llamaki.task.messages()` {#llamaki-task-messages}
 
 ```lua
-maki.task.messages({ctx}, {id}, {opts?})
+llamaki.task.messages({ctx}, {id}, {opts?})
 ```
 
 Reads the transcript of a background subagent that the calling agent
 moved, oldest first, while it works. The messages have the shape
-`maki.session.messages` returns. It takes the ids `send(ctx, id)` takes,
+`llamaki.session.messages` returns. It takes the ids `send(ctx, id)` takes,
 except the id of a call, since it reads one subagent. Works without an
 interactive UI.
 
@@ -6314,7 +6315,7 @@ Requires the `session_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local msgs = maki.task.messages(ctx, input.id, { last = 1 })
+local msgs = llamaki.task.messages(ctx, input.id, { last = 1 })
 local last = msgs and msgs[1]
 if last and last.content[1].type == "text" then
   print(last.content[1].text)
@@ -6322,28 +6323,28 @@ end
 ```
 
 
-## maki.text {#maki-text}
+## llamaki-text {#llamaki-text}
 
 Text utilities: format conversion, UTF-8 decoding and the fuzzy matcher
 the built-in pickers use.
 
 ```lua
-local md = maki.text.html_to_markdown(html)
-local plain = maki.text.html_to_text(html)
-local text = maki.text.to_utf8(bytes)
-local hits = maki.text.fuzzy_list("mrs", names, { limit = 10 })
+local md = llamaki.text.html_to_markdown(html)
+local plain = llamaki.text.html_to_text(html)
+local text = llamaki.text.to_utf8(bytes)
+local hits = llamaki.text.fuzzy_list("mrs", names, { limit = 10 })
 ```
 
 ---
 
-### `maki.text.html_to_markdown()` {#maki-text-html_to_markdown}
+### `llamaki.text.html_to_markdown()` {#llamaki-text-html_to_markdown}
 
 ```lua
-maki.text.html_to_markdown({html}, {opts?})
+llamaki.text.html_to_markdown({html}, {opts?})
 ```
 
 Convert an HTML string to Markdown.
-Useful for cleaning up web content fetched with `maki.webfetch`.
+Useful for cleaning up web content fetched with `llamaki.webfetch`.
 Invalid UTF-8 becomes U+FFFD.
 
 **Parameters:**
@@ -6356,19 +6357,19 @@ Invalid UTF-8 becomes U+FFFD.
 **Example:**
 
 ```lua
-local md, err = maki.text.html_to_markdown("<h1>Hello</h1><p>world</p>")
+local md, err = llamaki.text.html_to_markdown("<h1>Hello</h1><p>world</p>")
 if err then return end
 print(md) -- "# Hello\n\nworld"
 
-local article = maki.text.html_to_markdown(page, { skip_tags = { "script", "style", "nav" } })
+local article = llamaki.text.html_to_markdown(page, { skip_tags = { "script", "style", "nav" } })
 ```
 
 ---
 
-### `maki.text.html_to_text()` {#maki-text-html_to_text}
+### `llamaki.text.html_to_text()` {#llamaki-text-html_to_text}
 
 ```lua
-maki.text.html_to_text({html}, {opts?})
+llamaki.text.html_to_text({html}, {opts?})
 ```
 
 Convert an HTML string to plain text.
@@ -6386,21 +6387,21 @@ Invalid UTF-8 becomes U+FFFD.
 **Example:**
 
 ```lua
-local text, err = maki.text.html_to_text("<h1>Fish &amp; chips</h1><p>to <b>go</b></p>")
+local text, err = llamaki.text.html_to_text("<h1>Fish &amp; chips</h1><p>to <b>go</b></p>")
 if err then return end
 print(text) -- "Fish & chips\nto go"
 ```
 
 ---
 
-### `maki.text.to_utf8()` {#maki-text-to_utf8}
+### `llamaki.text.to_utf8()` {#llamaki-text-to_utf8}
 
 ```lua
-maki.text.to_utf8({s})
+llamaki.text.to_utf8({s})
 ```
 
 Return {s} as valid UTF-8, with every invalid byte sequence replaced by
-U+FFFD. Lua strings are bytes, and `maki.net` and `maki.fs` hand them over
+U+FFFD. Lua strings are bytes, and `llamaki.net` and `llamaki.fs` hand them over
 as-is, so decode before measuring or cutting a body as text. An invalid
 byte can grow to 3 bytes, so a cut made before decoding can triple in size.
 
@@ -6415,16 +6416,16 @@ Needs no plugin permission.
 **Example:**
 
 ```lua
-local resp = maki.net.request(url)
-local text = maki.text.to_utf8(resp.body)
+local resp = llamaki.net.request(url)
+local text = llamaki.text.to_utf8(resp.body)
 ```
 
 ---
 
-### `maki.text.fuzzy()` {#maki-text-fuzzy}
+### `llamaki.text.fuzzy()` {#llamaki-text-fuzzy}
 
 ```lua
-maki.text.fuzzy({needle}, {haystack}, {opts?})
+llamaki.text.fuzzy({needle}, {haystack}, {opts?})
 ```
 
 Scores {needle} against {haystack} with the fuzzy matcher the built-in
@@ -6434,7 +6435,7 @@ Higher is better. Scores are only comparable across haystacks scored
 against the same needle. An empty needle matches everything with score 0.
 
 The second return value lists where the match landed, in the same shape
-as `maki.fs.fuzzy_files`: 1-based inclusive `{ from, to }` byte ranges,
+as `llamaki.fs.fuzzy_files`: 1-based inclusive `{ from, to }` byte ranges,
 ascending, with adjacent characters merged. `haystack:sub(from, to)` is
 the matched text.
 
@@ -6452,16 +6453,16 @@ Needs no plugin permission.
 **Example:**
 
 ```lua
-local score, at = maki.text.fuzzy("mrs", "maki-ui/src/main.rs", { paths = true })
-if score then print(("maki-ui/src/main.rs"):sub(at[1][1], at[1][2])) end
+local score, at = llamaki.text.fuzzy("mrs", "llamaki-ui/src/main.rs", { paths = true })
+if score then print(("llamaki-ui/src/main.rs"):sub(at[1][1], at[1][2])) end
 ```
 
 ---
 
-### `maki.text.fuzzy_list()` {#maki-text-fuzzy_list}
+### `llamaki.text.fuzzy_list()` {#llamaki-text-fuzzy_list}
 
 ```lua
-maki.text.fuzzy_list({needle}, {haystacks}, {opts?})
+llamaki.text.fuzzy_list({needle}, {haystacks}, {opts?})
 ```
 
 Scores {needle} against every entry of {haystacks} and returns the
@@ -6472,7 +6473,7 @@ stay in that order for an empty needle. `index` is the 1-based position in
 {haystacks}, and `highlights` uses the byte ranges of `fuzzy`. Entries
 that are not valid UTF-8 are skipped.
 
-To rank files, use `maki.fs.fuzzy_files` instead. It queries the index
+To rank files, use `llamaki.fs.fuzzy_files` instead. It queries the index
 the host already keeps, so no candidate list crosses into Lua.
 
 Needs no plugin permission.
@@ -6491,13 +6492,13 @@ Needs no plugin permission.
 **Example:**
 
 ```lua
-for _, m in ipairs(maki.text.fuzzy_list(query, names, { limit = 10 })) do
+for _, m in ipairs(llamaki.text.fuzzy_list(query, names, { limit = 10 })) do
   print(m.text, m.score)
 end
 ```
 
 
-## maki.treesitter {#maki-treesitter}
+## llamaki-treesitter {#llamaki-treesitter}
 
 Tree-sitter parsing and query API.
 
@@ -6506,17 +6507,17 @@ Start with `get_parser()` to parse source code, then use `get_node_text()` and
 the `query` sub-module to extract information from the syntax tree.
 
 ```lua
-local parser, err = maki.treesitter.get_parser(source, "lua")
+local parser, err = llamaki.treesitter.get_parser(source, "lua")
 local trees = parser:parse()
 local root = trees[1]:root()
 ```
 
 ---
 
-### `maki.treesitter.get_parser()` {#maki-treesitter-get_parser}
+### `llamaki.treesitter.get_parser()` {#llamaki-treesitter-get_parser}
 
 ```lua
-maki.treesitter.get_parser({source}, {lang})
+llamaki.treesitter.get_parser({source}, {lang})
 ```
 
 Creates a `LanguageTree` for {source} using the grammar named {lang}.
@@ -6528,21 +6529,21 @@ Signature matches `vim.treesitter.get_parser()`, so Neovim plugins can be copy-p
 - `{source}` (`string`) Source text to parse.
 - `{lang}` (`string`) Language name, e.g. `"rust"` or `"lua"`.
 
-**Returns:** ([`LanguageTree|nil`](#maki-treesitter-LanguageTree), `string|nil`) Parser, or nil and an error message.
+**Returns:** ([`LanguageTree|nil`](#llamaki-treesitter-LanguageTree), `string|nil`) Parser, or nil and an error message.
 
 **Example:**
 
 ```lua
-local parser, err = maki.treesitter.get_parser(src, "lua")
+local parser, err = llamaki.treesitter.get_parser(src, "lua")
 if err then print("error: " .. err) end
 ```
 
 ---
 
-### `maki.treesitter.get_string_parser()` {#maki-treesitter-get_string_parser}
+### `llamaki.treesitter.get_string_parser()` {#llamaki-treesitter-get_string_parser}
 
 ```lua
-maki.treesitter.get_string_parser({source}, {lang})
+llamaki.treesitter.get_string_parser({source}, {lang})
 ```
 
 Alias for `get_parser`. Use whichever name you prefer.
@@ -6552,14 +6553,14 @@ Alias for `get_parser`. Use whichever name you prefer.
 - `{source}` (`string`) Source text to parse.
 - `{lang}` (`string`) Language name.
 
-**Returns:** ([`LanguageTree|nil`](#maki-treesitter-LanguageTree), `string|nil`) Parser, or nil and an error message.
+**Returns:** ([`LanguageTree|nil`](#llamaki-treesitter-LanguageTree), `string|nil`) Parser, or nil and an error message.
 
 ---
 
-### `maki.treesitter.get_node_text()` {#maki-treesitter-get_node_text}
+### `llamaki.treesitter.get_node_text()` {#llamaki-treesitter-get_node_text}
 
 ```lua
-maki.treesitter.get_node_text({node}, {source})
+llamaki.treesitter.get_node_text({node}, {source})
 ```
 
 Gets the text that {node} covers in {source}.
@@ -6567,7 +6568,7 @@ Useful when you have a captured node and need the actual source substring.
 
 **Parameters:**
 
-- `{node}` ([`Node`](#maki-treesitter-Node)) The node whose text you want.
+- `{node}` ([`Node`](#llamaki-treesitter-Node)) The node whose text you want.
 - `{source}` (`string`) Original source text the tree was parsed from.
 
 **Returns:** (`string`) Substring covered by the node.
@@ -6575,38 +6576,38 @@ Useful when you have a captured node and need the actual source substring.
 **Example:**
 
 ```lua
-local text = maki.treesitter.get_node_text(node, source)
+local text = llamaki.treesitter.get_node_text(node, source)
 print(text)
 ```
 
 ---
 
-### `maki.treesitter.get_node_range()` {#maki-treesitter-get_node_range}
+### `llamaki.treesitter.get_node_range()` {#llamaki-treesitter-get_node_range}
 
 ```lua
-maki.treesitter.get_node_range({node})
+llamaki.treesitter.get_node_range({node})
 ```
 
 Returns the range of {node} as four 0-based integers: start_row, start_col, end_row, end_col.
 
 **Parameters:**
 
-- `{node}` ([`Node`](#maki-treesitter-Node)) The node to query.
+- `{node}` ([`Node`](#llamaki-treesitter-Node)) The node to query.
 
 **Returns:** (`integer`, `integer`, `integer`, `integer`) start_row, start_col, end_row, end_col.
 
 **Example:**
 
 ```lua
-local sr, sc, er, ec = maki.treesitter.get_node_range(node)
+local sr, sc, er, ec = llamaki.treesitter.get_node_range(node)
 ```
 
 ---
 
-### `maki.treesitter.get_range()` {#maki-treesitter-get_range}
+### `llamaki.treesitter.get_range()` {#llamaki-treesitter-get_range}
 
 ```lua
-maki.treesitter.get_range({node})
+llamaki.treesitter.get_range({node})
 ```
 
 Returns a six-element table for {node}: `{start_row, start_col, start_byte, end_row, end_col, end_byte}`.
@@ -6614,23 +6615,23 @@ This gives you byte offsets in addition to row/column positions.
 
 **Parameters:**
 
-- `{node}` ([`Node`](#maki-treesitter-Node)) The node to query.
+- `{node}` ([`Node`](#llamaki-treesitter-Node)) The node to query.
 
 **Returns:** (`table`) Six-element array: start_row, start_col, start_byte, end_row, end_col, end_byte.
 
 **Example:**
 
 ```lua
-local r = maki.treesitter.get_range(node)
+local r = llamaki.treesitter.get_range(node)
 print("bytes: " .. r[3] .. "-" .. r[6])
 ```
 
 ---
 
-### `maki.treesitter.is_ancestor()` {#maki-treesitter-is_ancestor}
+### `llamaki.treesitter.is_ancestor()` {#llamaki-treesitter-is_ancestor}
 
 ```lua
-maki.treesitter.is_ancestor({dest}, {source})
+llamaki.treesitter.is_ancestor({dest}, {source})
 ```
 
 Checks whether {dest} is an ancestor of {source} (or the same node).
@@ -6638,17 +6639,17 @@ Walks up from {source} toward the root looking for {dest}.
 
 **Parameters:**
 
-- `{dest}` ([`Node`](#maki-treesitter-Node)) Potential ancestor node.
-- `{source}` ([`Node`](#maki-treesitter-Node)) Node to check ancestry for.
+- `{dest}` ([`Node`](#llamaki-treesitter-Node)) Potential ancestor node.
+- `{source}` ([`Node`](#llamaki-treesitter-Node)) Node to check ancestry for.
 
 **Returns:** (`boolean`)
 
 ---
 
-### `maki.treesitter.is_in_node_range()` {#maki-treesitter-is_in_node_range}
+### `llamaki.treesitter.is_in_node_range()` {#llamaki-treesitter-is_in_node_range}
 
 ```lua
-maki.treesitter.is_in_node_range({node}, {line}, {col})
+llamaki.treesitter.is_in_node_range({node}, {line}, {col})
 ```
 
 Checks whether the 0-based position ({line}, {col}) falls inside {node}.
@@ -6656,7 +6657,7 @@ Handy for cursor-position checks.
 
 **Parameters:**
 
-- `{node}` ([`Node`](#maki-treesitter-Node)) Node to test against.
+- `{node}` ([`Node`](#llamaki-treesitter-Node)) Node to test against.
 - `{line}` (`integer`) 0-based line number.
 - `{col}` (`integer`) 0-based column number.
 
@@ -6664,27 +6665,27 @@ Handy for cursor-position checks.
 
 ---
 
-### `maki.treesitter.node_contains()` {#maki-treesitter-node_contains}
+### `llamaki.treesitter.node_contains()` {#llamaki-treesitter-node_contains}
 
 ```lua
-maki.treesitter.node_contains({node}, {range})
+llamaki.treesitter.node_contains({node}, {range})
 ```
 
 Checks whether {node} fully contains the given {range}.
 
 **Parameters:**
 
-- `{node}` ([`Node`](#maki-treesitter-Node)) Node to test.
+- `{node}` ([`Node`](#llamaki-treesitter-Node)) Node to test.
 - `{range}` (`table`) Four-element array `{start_row, start_col, end_row, end_col}`.
 
 **Returns:** (`boolean`)
 
 ---
 
-### `maki.treesitter.get_node()` {#maki-treesitter-get_node}
+### `llamaki.treesitter.get_node()` {#llamaki-treesitter-get_node}
 
 ```lua
-maki.treesitter.get_node({opts?})
+llamaki.treesitter.get_node({opts?})
 ```
 
 Placeholder for cursor-based node lookup (not yet implemented, always returns nil).
@@ -6693,10 +6694,10 @@ Placeholder for cursor-based node lookup (not yet implemented, always returns ni
 
 - `{opts?}` (`table?`) Options (currently unused).
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Always nil.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Always nil.
 
 
-## maki.treesitter.language {#maki-treesitter-language}
+## llamaki-treesitter-language {#llamaki-treesitter-language}
 
 Language registry for tree-sitter grammars.
 
@@ -6704,16 +6705,16 @@ Mirrors `vim.treesitter.language`. Use these functions to register grammars,
 map filetypes to languages, and inspect available node types.
 
 ```lua
-maki.treesitter.language.add("lua")
-maki.treesitter.language.register("lua", "luau")
+llamaki.treesitter.language.add("lua")
+llamaki.treesitter.language.register("lua", "luau")
 ```
 
 ---
 
-### `maki.treesitter.language.add()` {#maki-treesitter-language-add}
+### `llamaki.treesitter.language.add()` {#llamaki-treesitter-language-add}
 
 ```lua
-maki.treesitter.language.add({lang}, {opts?})
+llamaki.treesitter.language.add({lang}, {opts?})
 ```
 
 Registers {lang} for use with tree-sitter.
@@ -6730,15 +6731,15 @@ Call this to confirm a language grammar is available. Like
 **Example:**
 
 ```lua
-if not maki.treesitter.language.add("lua") then return end
+if not llamaki.treesitter.language.add("lua") then return end
 ```
 
 ---
 
-### `maki.treesitter.language.register()` {#maki-treesitter-language-register}
+### `llamaki.treesitter.language.register()` {#llamaki-treesitter-language-register}
 
 ```lua
-maki.treesitter.language.register({lang}, {filetype})
+llamaki.treesitter.language.register({lang}, {filetype})
 ```
 
 Associates {lang} with one or more filetypes, so you can look up the right
@@ -6752,15 +6753,15 @@ parser language for a given filetype later with `get_lang()`.
 **Example:**
 
 ```lua
-maki.treesitter.language.register("tsx", { "tsx", "jsx" })
+llamaki.treesitter.language.register("tsx", { "tsx", "jsx" })
 ```
 
 ---
 
-### `maki.treesitter.language.get_lang()` {#maki-treesitter-language-get_lang}
+### `llamaki.treesitter.language.get_lang()` {#llamaki-treesitter-language-get_lang}
 
 ```lua
-maki.treesitter.language.get_lang({filetype})
+llamaki.treesitter.language.get_lang({filetype})
 ```
 
 Looks up the tree-sitter language name for {filetype}.
@@ -6776,16 +6777,16 @@ a grammar with that name exists. Returns nil when nothing matches.
 **Example:**
 
 ```lua
-maki.treesitter.language.register("tsx", { "tsx", "jsx" })
-local lang = maki.treesitter.language.get_lang("jsx") -- "tsx"
+llamaki.treesitter.language.register("tsx", { "tsx", "jsx" })
+local lang = llamaki.treesitter.language.get_lang("jsx") -- "tsx"
 ```
 
 ---
 
-### `maki.treesitter.language.get_filetypes()` {#maki-treesitter-language-get_filetypes}
+### `llamaki.treesitter.language.get_filetypes()` {#llamaki-treesitter-language-get_filetypes}
 
 ```lua
-maki.treesitter.language.get_filetypes({lang})
+llamaki.treesitter.language.get_filetypes({lang})
 ```
 
 Returns all filetypes that have been registered for {lang}.
@@ -6799,16 +6800,16 @@ Returns all filetypes that have been registered for {lang}.
 **Example:**
 
 ```lua
-local fts = maki.treesitter.language.get_filetypes("tsx")
+local fts = llamaki.treesitter.language.get_filetypes("tsx")
 -- { "tsx", "jsx" }
 ```
 
 ---
 
-### `maki.treesitter.language.inspect()` {#maki-treesitter-language-inspect}
+### `llamaki.treesitter.language.inspect()` {#llamaki-treesitter-language-inspect}
 
 ```lua
-maki.treesitter.language.inspect({lang})
+llamaki.treesitter.language.inspect({lang})
 ```
 
 Returns metadata about the grammar for {lang}.
@@ -6823,13 +6824,13 @@ Useful for debugging or discovering which node types and fields a grammar define
 **Example:**
 
 ```lua
-local info = maki.treesitter.language.inspect("lua")
+local info = llamaki.treesitter.language.inspect("lua")
 print("ABI: " .. info.abi_version)
 for _, nt in ipairs(info.node_types) do print(nt) end
 ```
 
 
-## maki.treesitter.query {#maki-treesitter-query}
+## llamaki-treesitter-query {#llamaki-treesitter-query}
 
 Query compilation and lookup.
 
@@ -6837,15 +6838,15 @@ Mirrors `vim.treesitter.query`. Use `parse()` to compile a tree-sitter
 query string into a `Query` object you can run against parsed trees.
 
 ```lua
-local q = maki.treesitter.query.parse("lua", "(string) @str")
+local q = llamaki.treesitter.query.parse("lua", "(string) @str")
 ```
 
 ---
 
-### `maki.treesitter.query.parse()` {#maki-treesitter-query-parse}
+### `llamaki.treesitter.query.parse()` {#llamaki-treesitter-query-parse}
 
 ```lua
-maki.treesitter.query.parse({lang}, {query})
+llamaki.treesitter.query.parse({lang}, {query})
 ```
 
 Compiles a tree-sitter query string for {lang}.
@@ -6856,20 +6857,20 @@ Throws if the language is unknown or the query has a syntax error.
 - `{lang}` (`string`) Language name, e.g. `"lua"`.
 - `{query}` (`string`) Tree-sitter S-expression query.
 
-**Returns:** ([`Query`](#maki-treesitter-Query)) Compiled query object.
+**Returns:** ([`Query`](#llamaki-treesitter-Query)) Compiled query object.
 
 **Example:**
 
 ```lua
-local q = maki.treesitter.query.parse("lua", "(identifier) @id")
+local q = llamaki.treesitter.query.parse("lua", "(identifier) @id")
 ```
 
 ---
 
-### `maki.treesitter.query.get()` {#maki-treesitter-query-get}
+### `llamaki.treesitter.query.get()` {#llamaki-treesitter-query-get}
 
 ```lua
-maki.treesitter.query.get({lang}, {name})
+llamaki.treesitter.query.get({lang}, {name})
 ```
 
 Looks up a named built-in query for {lang} (not yet implemented, always returns nil).
@@ -6879,18 +6880,18 @@ Looks up a named built-in query for {lang} (not yet implemented, always returns 
 - `{lang}` (`string`) Language name.
 - `{name}` (`string`) Query name, e.g. `"highlights"`.
 
-**Returns:** ([`Query|nil`](#maki-treesitter-Query)) Query object, or nil if not found.
+**Returns:** ([`Query|nil`](#llamaki-treesitter-Query)) Query object, or nil if not found.
 
 
-## maki.treesitter.Query {#maki-treesitter-Query}
+## llamaki-treesitter-Query {#llamaki-treesitter-Query}
 
 A compiled tree-sitter query.
 
-Get one by calling `maki.treesitter.query.parse(lang, query_string)`.
+Get one by calling `llamaki.treesitter.query.parse(lang, query_string)`.
 Then use `:iter_captures()` or `:iter_matches()` to run it against a syntax tree.
 
 ```lua
-local q = maki.treesitter.query.parse("lua", "(identifier) @id")
+local q = llamaki.treesitter.query.parse("lua", "(identifier) @id")
 for idx, node, meta in q:iter_captures(root, source) do
   print(node:type())
 end
@@ -6908,7 +6909,7 @@ Iterates over every capture matched by this query. Each call to the returned ite
 
 **Parameters:**
 
-- `{node}` ([`Node`](#maki-treesitter-Node)) Root node to search within.
+- `{node}` ([`Node`](#llamaki-treesitter-Node)) Root node to search within.
 - `{source}` (`string`) Source text the tree was parsed from.
 - `{start_row?}` (`integer`) Only match rows >= this value (0-based).
 - `{stop_row?}` (`integer`) Only match rows < this value (0-based).
@@ -6918,7 +6919,7 @@ Iterates over every capture matched by this query. Each call to the returned ite
 **Example:**
 
 ```lua
-local q = maki.treesitter.query.parse("lua", "(identifier) @id")
+local q = llamaki.treesitter.query.parse("lua", "(identifier) @id")
 for idx, node, meta in q:iter_captures(root, source) do
   print(idx, node:type())
 end
@@ -6936,7 +6937,7 @@ Iterates over every full pattern match in this query. Each call to the returned 
 
 **Parameters:**
 
-- `{node}` ([`Node`](#maki-treesitter-Node)) Root node to search within.
+- `{node}` ([`Node`](#llamaki-treesitter-Node)) Root node to search within.
 - `{source}` (`string`) Source text the tree was parsed from.
 - `{start_row?}` (`integer`) Only match rows >= this value (0-based).
 - `{stop_row?}` (`integer`) Only match rows < this value (0-based).
@@ -6946,7 +6947,7 @@ Iterates over every full pattern match in this query. Each call to the returned 
 **Example:**
 
 ```lua
-local q = maki.treesitter.query.parse("lua", "(function_declaration name: (identifier) @name)"
+local q = llamaki.treesitter.query.parse("lua", "(function_declaration name: (identifier) @name)"
 )
 for pat, captures, meta in q:iter_matches(root, source) do
   for cap_idx, nodes in pairs(captures) do
@@ -6956,7 +6957,7 @@ end
 ```
 
 
-## maki.treesitter.Tree {#maki-treesitter-Tree}
+## llamaki-treesitter-Tree {#llamaki-treesitter-Tree}
 
 A parsed syntax tree.
 
@@ -6979,7 +6980,7 @@ Tree:root()
 Returns the root node of this tree. This is where you start walking
 the syntax tree or running queries.
 
-**Returns:** ([`Node`](#maki-treesitter-Node)) Root node.
+**Returns:** ([`Node`](#llamaki-treesitter-Node)) Root node.
 
 **Example:**
 
@@ -6999,10 +7000,10 @@ Tree:copy()
 Returns an independent copy of this tree.
 Edits to the copy will not affect the original.
 
-**Returns:** ([`Tree`](#maki-treesitter-Tree)) A new Tree with the same content.
+**Returns:** ([`Tree`](#llamaki-treesitter-Tree)) A new Tree with the same content.
 
 
-## maki.treesitter.Node {#maki-treesitter-Node}
+## llamaki-treesitter-Node {#llamaki-treesitter-Node}
 
 A single node in a parsed syntax tree.
 
@@ -7131,7 +7132,7 @@ Returns nil if {index} is out of bounds.
 
 - `{index}` (`integer`) 0-based child index.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Child node, or nil.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Child node, or nil.
 
 ---
 
@@ -7148,7 +7149,7 @@ Returns nil if {index} is out of bounds.
 
 - `{index}` (`integer`) 0-based named child index.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Named child node, or nil.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Named child node, or nil.
 
 ---
 
@@ -7260,7 +7261,7 @@ Node:parent()
 
 Returns the parent of this node, or nil if this is the root.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Parent node.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Parent node.
 
 ---
 
@@ -7272,7 +7273,7 @@ Node:next_sibling()
 
 Returns the next sibling (named or anonymous), or nil if this is the last child.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Next sibling.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Next sibling.
 
 ---
 
@@ -7284,7 +7285,7 @@ Node:prev_sibling()
 
 Returns the previous sibling (named or anonymous), or nil if this is the first child.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Previous sibling.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Previous sibling.
 
 ---
 
@@ -7296,7 +7297,7 @@ Node:next_named_sibling()
 
 Returns the next named sibling, skipping anonymous nodes. Returns nil at the end.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Next named sibling.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Next named sibling.
 
 ---
 
@@ -7308,7 +7309,7 @@ Node:prev_named_sibling()
 
 Returns the previous named sibling, skipping anonymous nodes. Returns nil at the start.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Previous named sibling.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Previous named sibling.
 
 ---
 
@@ -7323,9 +7324,9 @@ Returns nil if {descendant} is not actually inside this node.
 
 **Parameters:**
 
-- `{descendant}` ([`Node`](#maki-treesitter-Node)) A node that may be a descendant.
+- `{descendant}` ([`Node`](#llamaki-treesitter-Node)) A node that may be a descendant.
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Direct child containing the descendant.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Direct child containing the descendant.
 
 ---
 
@@ -7345,7 +7346,7 @@ Includes both named and anonymous nodes.
 - `{end_row}` (`integer`) End row (0-based).
 - `{end_col}` (`integer`) End column (0-based).
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Smallest node covering the range, or nil.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Smallest node covering the range, or nil.
 
 ---
 
@@ -7364,7 +7365,7 @@ Like `descendant_for_range`, but only considers named nodes.
 - `{end_row}` (`integer`) End row (0-based).
 - `{end_col}` (`integer`) End column (0-based).
 
-**Returns:** ([`Node|nil`](#maki-treesitter-Node)) Smallest named node covering the range, or nil.
+**Returns:** ([`Node|nil`](#llamaki-treesitter-Node)) Smallest named node covering the range, or nil.
 
 ---
 
@@ -7438,7 +7439,7 @@ Returns true if this node and {other} are the same node in the tree.
 
 **Parameters:**
 
-- `{other}` ([`Node`](#maki-treesitter-Node)) Node to compare against.
+- `{other}` ([`Node`](#llamaki-treesitter-Node)) Node to compare against.
 
 **Returns:** (`boolean`)
 
@@ -7471,18 +7472,18 @@ Node:tree()
 
 Returns the Tree that this node belongs to.
 
-**Returns:** ([`Tree`](#maki-treesitter-Tree)) The owning tree.
+**Returns:** ([`Tree`](#llamaki-treesitter-Tree)) The owning tree.
 
 
-## maki.treesitter.LanguageTree {#maki-treesitter-LanguageTree}
+## llamaki-treesitter-LanguageTree {#llamaki-treesitter-LanguageTree}
 
 Manages parsing of a source string for a single language.
 
-Obtained from `maki.treesitter.get_parser()` or `maki.treesitter.get_string_parser()`.
+Obtained from `llamaki.treesitter.get_parser()` or `llamaki.treesitter.get_string_parser()`.
 Call `:parse()` to get the syntax tree, then use `:root()` on the tree to start walking nodes.
 
 ```lua
-local parser, err = maki.treesitter.get_parser(source, "lua")
+local parser, err = llamaki.treesitter.get_parser(source, "lua")
 if not err then
   local trees = parser:parse()
   local root = trees[1]:root()
@@ -7646,16 +7647,16 @@ Drops the cached parse tree and frees its memory.
 After calling this, the next `parse()` will re-parse from scratch.
 
 
-## maki.ui {#maki-ui}
+## llamaki-ui {#llamaki-ui}
 
 Functions for building interactive UI. Create buffers to hold
 content, open floating or split windows to display them, highlight
 code, render markdown, and show status hints.
 
 ```lua
-local buf = maki.ui.buf()
+local buf = llamaki.ui.buf()
 buf:line("hello from my plugin!")
-local win = maki.ui.open_win(buf, { title = "Greeting", width = "50%", height = 5 })
+local win = llamaki.ui.open_win(buf, { title = "Greeting", width = "50%", height = 5 })
 ```
 
 Without a UI (`maki -p`, the sdk, ACP), buffers and the text helpers
@@ -7675,21 +7676,21 @@ Plugins can read, style, change and send the chat input:
 
 | Job | Call |
 | --- | --- |
-| Read the text, the cursor and the selection | [`input`](#maki-ui-input) |
-| Style text by what it says, like a `$skill:go` chip | [`input_rules`](#maki-ui-input_rules) |
-| Style text from plugin state, like ghost text or diagnostics | [`input_decorate`](#maki-ui-input_decorate) |
-| Change the text, the cursor or the selection | [`input_edit`](#maki-ui-input_edit) |
-| Send the input, as Enter does | [`input_submit`](#maki-ui-input_submit) |
-| React when the input changes | the `InputChanged` [event](#maki-api-create_autocmd) |
-| Switch to normal mode for a vim mode | [`set_mode`](#maki-ui-set_mode), see [Modes](/docs/lua-api/#modes) |
-| Change the cursor shape, like a block in normal mode | [`set_cursor_shape`](#maki-ui-set_cursor_shape) |
+| Read the text, the cursor and the selection | [`input`](#llamaki-ui-input) |
+| Style text by what it says, like a `$skill:go` chip | [`input_rules`](#llamaki-ui-input_rules) |
+| Style text from plugin state, like ghost text or diagnostics | [`input_decorate`](#llamaki-ui-input_decorate) |
+| Change the text, the cursor or the selection | [`input_edit`](#llamaki-ui-input_edit) |
+| Send the input, as Enter does | [`input_submit`](#llamaki-ui-input_submit) |
+| React when the input changes | the `InputChanged` [event](#llamaki-api-create_autocmd) |
+| Switch to normal mode for a vim mode | [`set_mode`](#llamaki-ui-set_mode), see [Modes](/docs/lua-api/#modes) |
+| Change the cursor shape, like a block in normal mode | [`set_cursor_shape`](#llamaki-ui-set_cursor_shape) |
 
 A key that types `TODO: ` at the cursor:
 
 ```lua
-maki.keymap.set("i", "<M-t>", function(ev)
+llamaki.keymap.set("i", "<M-t>", function(ev)
   local st = ev.input
-  maki.ui.input_edit({
+  llamaki.ui.input_edit({
     start = st.cursor, stop = st.cursor, text = "TODO: ",
     version = st.version, session_id = st.session_id,
   })
@@ -7708,14 +7709,14 @@ Moving the cursor or the selection needs the `input`
 [permission](#plugin-permissions), because your next key lands at the
 cursor. Changing the text needs `agent` and `session_write` as well,
 what sending a message needs, because your next Enter sends it. This
-covers `input_edit` and the built-in [actions](#maki-ui-action) that
+covers `input_edit` and the built-in [actions](#llamaki-ui-action) that
 edit, like `undo` or a history recall. `input_edit` needs
 `session_read` too. Without them they raise `permission denied`.
 
-Reading the input needs `session_read`. This covers `maki.ui.input`,
+Reading the input needs `session_read`. This covers `llamaki.ui.input`,
 `ev.input` and `ev.text` in a key handler, and a binding on a key that
 types text, see
-[`maki.keymap.set`](#maki-keymap-set). Styling the input needs no
+[`llamaki.keymap.set`](#llamaki-keymap-set). Styling the input needs no
 permission.
 
 A plugin that may change the text may write any text. Before Enter
@@ -7724,8 +7725,8 @@ runs or sends it, it checks each plugin that wrote it:
 | Text starts with | Each plugin that wrote it needs |
 | --- | --- |
 | `!` | `run` |
-| a `/` command | what that command needs from a plugin, see [`maki.api.run_command`](#maki-api-run_command). Only the user can run some commands, like `/yolo` |
-| anything else | `agent` and `session_write`, like [`input_submit`](#maki-ui-input_submit) |
+| a `/` command | what that command needs from a plugin, see [`llamaki.api.run_command`](#llamaki-api-run_command). Only the user can run some commands, like `/yolo` |
+| anything else | `agent` and `session_write`, like [`input_submit`](#llamaki-ui-input_submit) |
 
 If one of them falls short, Enter leaves the text where it is and the
 status bar names that plugin. The text becomes the user's again once
@@ -7819,10 +7820,10 @@ not saved.
 
 ---
 
-### `maki.ui.buf()` {#maki-ui-buf}
+### `llamaki.ui.buf()` {#llamaki-ui-buf}
 
 ```lua
-maki.ui.buf({opts?})
+llamaki.ui.buf({opts?})
 ```
 
 Creates a new buffer for building UI content. The first buffer
@@ -7837,31 +7838,31 @@ made it, so this throws at a plugin's top level.
 
 - `{opts?}` (`table?`) Optional. `scratch` (boolean) keeps the buffer out of the live slot, default false.
 
-**Returns:** ([`Buf`](#maki-ui-Buf)) Buffer handle.
+**Returns:** ([`Buf`](#llamaki-ui-Buf)) Buffer handle.
 
 **Example:**
 
 ```lua
 -- The tool's output pane:
-local out = maki.ui.buf()
+local out = llamaki.ui.buf()
 out:line("hello world")
 
 -- A float raised during a tool call needs its own buffer:
-local toast = maki.ui.buf({ scratch = true })
+local toast = llamaki.ui.buf({ scratch = true })
 toast:line("copied!")
 ```
 
 ---
 
-### `maki.ui.theme_color()` {#maki-ui-theme_color}
+### `llamaki.ui.theme_color()` {#llamaki-ui-theme_color}
 
 ```lua
-maki.ui.theme_color({name})
+llamaki.ui.theme_color({name})
 ```
 
 Looks up a color the syntax theme names, such as "background",
 "foreground" or "accent". For the styles the UI paints with, use
-`maki.ui.theme_style`.
+`llamaki.ui.theme_style`.
 
 **Parameters:**
 
@@ -7875,7 +7876,7 @@ Looks up a color the syntax theme names, such as "background",
 **Example:**
 
 ```lua
-local accent = maki.ui.theme_color("accent")
+local accent = llamaki.ui.theme_color("accent")
 if accent then
   buf:line({ { "note", { fg = accent, bold = true } } })
 end
@@ -7883,10 +7884,10 @@ end
 
 ---
 
-### `maki.ui.theme_style()` {#maki-ui-theme_style}
+### `llamaki.ui.theme_style()` {#llamaki-ui-theme_style}
 
 ```lua
-maki.ui.theme_style({name})
+llamaki.ui.theme_style({name})
 ```
 
 Looks up a named style from the current theme. The names are the ones a span
@@ -7894,7 +7895,7 @@ already takes as a string ("dim", "item_selected", "keybind_section",
 "diff_old", ...), so `{ text, "dim" }` and `theme_style("dim")` paint the
 same. Reach for the table when you need the parts, say to keep a style's
 foreground over a background of your own. A span styled "cursor" also marks
-the caret of a focused window, see the `focus` option of `maki.ui.open_win`.
+the caret of a focused window, see the `focus` option of `llamaki.ui.open_win`.
 
 **Parameters:**
 
@@ -7902,23 +7903,23 @@ the caret of a focused window, see the `focus` option of `maki.ui.open_win`.
 
 **Returns:** (`table|nil`) `{fg?, bg?, bold?, italic?, underline?, dim?,
   strikethrough?, reversed?}`, ready to use as a span style. Colors are
-  spelled as in `maki.ui.theme_color`. Nil when the name is unknown, and an
+  spelled as in `llamaki.ui.theme_color`. Nil when the name is unknown, and an
   empty table when the theme leaves that style unset.
 
 **Example:**
 
 ```lua
-local sel = maki.ui.theme_style("item_selected")
-local dim = maki.ui.theme_style("dim")
+local sel = llamaki.ui.theme_style("item_selected")
+local dim = llamaki.ui.theme_style("dim")
 buf:line({ { "note", { fg = dim.fg, bg = sel.bg } } })
 ```
 
 ---
 
-### `maki.ui.highlight()` {#maki-ui-highlight}
+### `llamaki.ui.highlight()` {#llamaki-ui-highlight}
 
 ```lua
-maki.ui.highlight({code}, {lang}, {opts?})
+llamaki.ui.highlight({code}, {lang}, {opts?})
 ```
 
 Syntax-highlights a chunk of source code. Returns a table of styled
@@ -7943,7 +7944,7 @@ every case.
 **Example:**
 
 ```lua
-local lines = maki.ui.highlight("fn main() {}", "rust")
+local lines = llamaki.ui.highlight("fn main() {}", "rust")
 for _, spans in ipairs(lines) do
   buf:line(spans)
 end
@@ -7951,10 +7952,10 @@ end
 
 ---
 
-### `maki.ui.markdown()` {#maki-ui-markdown}
+### `llamaki.ui.markdown()` {#llamaki-ui-markdown}
 
 ```lua
-maki.ui.markdown({text}, {width})
+llamaki.ui.markdown({text}, {width})
 ```
 
 Renders Markdown into styled lines ready to display in a buffer.
@@ -7972,8 +7973,8 @@ for syntax-highlighted code blocks.
 **Example:**
 
 ```lua
-local size = maki.ui.terminal_size()
-local lines = maki.ui.markdown("# Hello\n\nSome **bold** text.", size.cols)
+local size = llamaki.ui.terminal_size()
+local lines = llamaki.ui.markdown("# Hello\n\nSome **bold** text.", size.cols)
 for _, spans in ipairs(lines) do
   buf:line(spans)
 end
@@ -7981,10 +7982,10 @@ end
 
 ---
 
-### `maki.ui.humantime()` {#maki-ui-humantime}
+### `llamaki.ui.humantime()` {#llamaki-ui-humantime}
 
 ```lua
-maki.ui.humantime({secs})
+llamaki.ui.humantime({secs})
 ```
 
 Formats a number of seconds into a short, human-friendly string.
@@ -7999,16 +8000,16 @@ Useful for displaying elapsed time in status messages.
 **Example:**
 
 ```lua
-maki.ui.humantime(90)   -- "1m30s"
-maki.ui.humantime(3661) -- "1h1m1s"
+llamaki.ui.humantime(90)   -- "1m30s"
+llamaki.ui.humantime(3661) -- "1h1m1s"
 ```
 
 ---
 
-### `maki.ui.terminal_size()` {#maki-ui-terminal_size}
+### `llamaki.ui.terminal_size()` {#llamaki-ui-terminal_size}
 
 ```lua
-maki.ui.terminal_size()
+llamaki.ui.terminal_size()
 ```
 
 Returns the current terminal size. Handy for sizing floating windows
@@ -8019,16 +8020,16 @@ or wrapping text to fit the screen.
 **Example:**
 
 ```lua
-local size = maki.ui.terminal_size()
+local size = llamaki.ui.terminal_size()
 local half_width = math.floor(size.cols / 2)
 ```
 
 ---
 
-### `maki.ui.display_width()` {#maki-ui-display_width}
+### `llamaki.ui.display_width()` {#llamaki-ui-display_width}
 
 ```lua
-maki.ui.display_width({text})
+llamaki.ui.display_width({text})
 ```
 
 Returns the display width of a string in terminal cells, matching
@@ -8043,15 +8044,15 @@ how `ratatui` measures text.
 **Example:**
 
 ```lua
-local w = maki.ui.display_width("hello")
+local w = llamaki.ui.display_width("hello")
 ```
 
 ---
 
-### `maki.ui.truncate_text()` {#maki-ui-truncate_text}
+### `llamaki.ui.truncate_text()` {#llamaki-ui-truncate_text}
 
 ```lua
-maki.ui.truncate_text({text}, {max_width})
+llamaki.ui.truncate_text({text}, {max_width})
 ```
 
 Splits a string at a display-cell boundary.
@@ -8066,16 +8067,16 @@ Splits a string at a display-cell boundary.
 **Example:**
 
 ```lua
-local t = maki.ui.truncate_text("hello world", 5)
+local t = llamaki.ui.truncate_text("hello world", 5)
 -- t.head == "hello", t.tail == " world"
 ```
 
 ---
 
-### `maki.ui.set_mode()` {#maki-ui-set_mode}
+### `llamaki.ui.set_mode()` {#llamaki-ui-set_mode}
 
 ```lua
-maki.ui.set_mode({mode})
+llamaki.ui.set_mode({mode})
 ```
 
 Switches the chat input to normal mode (`"n"`) or insert mode (`"i"`),
@@ -8083,7 +8084,7 @@ like leaving and entering insert mode in Neovim.
 
 The mode is global and stays until a plugin switches it again, apart from
 the times [Modes](/docs/lua-api/#modes) lists. It applies at once:
-`maki.fn.mode()` returns it and the next key is matched against it. If
+`llamaki.fn.mode()` returns it and the next key is matched against it. If
 your plugin unloads while the input is in normal mode, maki switches it
 back to insert mode.
 
@@ -8096,15 +8097,15 @@ Throws on any mode but `"n"` and `"i"`.
 **Example:**
 
 ```lua
-maki.keymap.set("n", "i", function() maki.ui.set_mode("i") end)
+llamaki.keymap.set("n", "i", function() llamaki.ui.set_mode("i") end)
 ```
 
 ---
 
-### `maki.ui.set_cursor_shape()` {#maki-ui-set_cursor_shape}
+### `llamaki.ui.set_cursor_shape()` {#llamaki-ui-set_cursor_shape}
 
 ```lua
-maki.ui.set_cursor_shape({shape}, {opts?})
+llamaki.ui.set_cursor_shape({shape}, {opts?})
 ```
 
 Sets the shape of the chat input's cursor, like Neovim's `guicursor`.
@@ -8126,19 +8127,19 @@ Throws on an unknown shape or option.
 **Example:**
 
 ```lua
-maki.api.create_autocmd("ModeChanged", {
+llamaki.api.create_autocmd("ModeChanged", {
   callback = function(ev)
-    maki.ui.set_cursor_shape(ev.data.new_mode == "n" and "block" or "bar")
+    llamaki.ui.set_cursor_shape(ev.data.new_mode == "n" and "block" or "bar")
   end,
 })
 ```
 
 ---
 
-### `maki.ui.flash()` {#maki-ui-flash}
+### `llamaki.ui.flash()` {#llamaki-ui-flash}
 
 ```lua
-maki.ui.flash({msg})
+llamaki.ui.flash({msg})
 ```
 
 Shows a short-lived message in the status bar, such as "copied!" or a
@@ -8151,15 +8152,15 @@ transient warning. Without a UI, the message goes to the log.
 **Example:**
 
 ```lua
-maki.ui.flash("Copied to clipboard!")
+llamaki.ui.flash("Copied to clipboard!")
 ```
 
 ---
 
-### `maki.ui.action()` {#maki-ui-action}
+### `llamaki.ui.action()` {#llamaki-ui-action}
 
 ```lua
-maki.ui.action({name})
+llamaki.ui.action({name})
 ```
 
 Runs a built-in or plugin action by name, and returns whether it handled
@@ -8193,12 +8194,12 @@ no input. `"pop_queue"` needs `session_write`, because it throws away a
 queued prompt. `"background"` needs `agent`, because each call it moves
 wakes the chat with its result. The other built-ins need no permission.
 
-A built-in runs in the UI after your earlier `maki.ui` calls, and
+A built-in runs in the UI after your earlier `llamaki.ui` calls, and
 `action` waits for its answer. While your plugin loads, it returns `nil`
 and an error at once.
 
 A plugin action has a dot in its name, like `"completion.accept"`. It
-comes from [`maki.api.register_action`](#maki-api-register_action), which
+comes from [`llamaki.api.register_action`](#llamaki-api-register_action), which
 also says what permissions a caller needs. It runs at once, also while
 your plugin loads, and `action` returns what it returned.
 
@@ -8216,7 +8217,7 @@ one its loaded plugin never registered.
 
 To try several actions on one key, see
 [Composing keys](/docs/keybindings/#composing-keys). To send the input,
-use `maki.ui.input_submit`. For slash commands, see `maki.api.run_command`.
+use `llamaki.ui.input_submit`. For slash commands, see `llamaki.api.run_command`.
 
 **Parameters:**
 
@@ -8228,18 +8229,18 @@ use `maki.ui.input_submit`. For slash commands, see `maki.api.run_command`.
 
 ```lua
 -- A vim plugin's undo in normal mode, which needs `input`, `agent` and `session_write`:
-maki.keymap.set("n", "u", function() maki.ui.action("undo") end)
+llamaki.keymap.set("n", "u", function() llamaki.ui.action("undo") end)
 
 -- A key for a built-in that has none:
-maki.keymap.set({ "n", "i" }, "<M-r>", function() maki.ui.action("input_raw") end)
+llamaki.keymap.set({ "n", "i" }, "<M-r>", function() llamaki.ui.action("input_raw") end)
 ```
 
 ---
 
-### `maki.ui.open_editor()` {#maki-ui-open_editor}
+### `llamaki.ui.open_editor()` {#llamaki-ui-open_editor}
 
 ```lua
-maki.ui.open_editor({path})
+llamaki.ui.open_editor({path})
 ```
 
 Opens {path} in the user's `$EDITOR` (e.g. vim, nano) and suspends the
@@ -8255,18 +8256,18 @@ saved: read the file back to see what changed.
 **Example:**
 
 ```lua
-local code = maki.ui.open_editor("/tmp/scratch.lua")
+local code = llamaki.ui.open_editor("/tmp/scratch.lua")
 if code ~= 0 then
-  maki.ui.flash("editor exited with " .. code)
+  llamaki.ui.flash("editor exited with " .. code)
 end
 ```
 
 ---
 
-### `maki.ui.open_win()` {#maki-ui-open_win}
+### `llamaki.ui.open_win()` {#llamaki-ui-open_win}
 
 ```lua
-maki.ui.open_win({buf}, {opts})
+llamaki.ui.open_win({buf}, {opts})
 ```
 
 Opens a floating or split window that displays the contents of {buf}.
@@ -8279,7 +8280,7 @@ session, closing the tab), or right away if the session is not in any tab.
 
 **Parameters:**
 
-- `{buf}` ([`Buf`](#maki-ui-Buf)) Buffer to display.
+- `{buf}` ([`Buf`](#llamaki-ui-Buf)) Buffer to display.
 - `{opts}` (`table`) Float configuration. Fields:
   - `width` (`integer|string`) window width. Integer for absolute columns; "N%" for percent of terminal width. Default "60%".
   - `height` (`integer|string`) window height. Integer for absolute rows; "N%" for percent of terminal height. Default "70%".
@@ -8303,14 +8304,14 @@ session, closing the tab), or right away if the session is not in any tab.
   - `stack` (`boolean`) offset the window past the other stacked windows sharing its anchor, in open order, with a one row gap. Closing one moves the rest up. Floating windows only. Default false.
   - `session` (`string`) id of the session that owns the window, e.g. `ev.data.session_id` or `ctx:session_id()`. Default: the session of the running tool call, else the focused tab's. A `maki.async.run` task keeps the tool call's session, a `maki.async.spawn` task does not.
 
-**Returns:** ([`Win`](#maki-ui-Win)) Window handle.
+**Returns:** ([`Win`](#llamaki-ui-Win)) Window handle.
 
 **Example:**
 
 ```lua
-local buf = maki.ui.buf()
+local buf = llamaki.ui.buf()
 buf:line("Pick an option:")
-local win = maki.ui.open_win(buf, {
+local win = llamaki.ui.open_win(buf, {
   title = "Menu",
   width = "50%",
   height = 10,
@@ -8321,10 +8322,10 @@ local win = maki.ui.open_win(buf, {
 
 ---
 
-### `maki.ui.set_status_hint()` {#maki-ui-set_status_hint}
+### `llamaki.ui.set_status_hint()` {#llamaki-ui-set_status_hint}
 
 ```lua
-maki.ui.set_status_hint({spans}, {opts?})
+llamaki.ui.set_status_hint({spans}, {opts?})
 ```
 
 Shows your plugin's key hints in the status bar. Other plugins' hints are not affected. By default the hints show in every tab, even when set from a tool call. With `opts.session` they show only in that session's tab, replacing your every-tab hints there, and are cleared when the session leaves the tab.
@@ -8337,29 +8338,29 @@ Shows your plugin's key hints in the status bar. Other plugins' hints are not af
 **Example:**
 
 ```lua
-maki.ui.set_status_hint({ {"q", "quit"}, {"j", "down"} })
+llamaki.ui.set_status_hint({ {"q", "quit"}, {"j", "down"} })
 -- later, clear them:
-maki.ui.set_status_hint(nil)
+llamaki.ui.set_status_hint(nil)
 
 -- Only in the tab of the session that is running a turn:
-maki.api.create_autocmd("TurnStart", {
+llamaki.api.create_autocmd("TurnStart", {
   callback = function(ev)
-    maki.ui.set_status_hint({ {"Esc", "cancel"} }, { session = ev.data.session_id })
+    llamaki.ui.set_status_hint({ {"Esc", "cancel"} }, { session = ev.data.session_id })
   end,
 })
-maki.api.create_autocmd("TurnEnd", {
+llamaki.api.create_autocmd("TurnEnd", {
   callback = function(ev)
-    maki.ui.set_status_hint(nil, { session = ev.data.session_id })
+    llamaki.ui.set_status_hint(nil, { session = ev.data.session_id })
   end,
 })
 ```
 
 ---
 
-### `maki.ui.set_window_title()` {#maki-ui-set_window_title}
+### `llamaki.ui.set_window_title()` {#llamaki-ui-set_window_title}
 
 ```lua
-maki.ui.set_window_title({title})
+llamaki.ui.set_window_title({title})
 ```
 
 Sets the terminal emulator's window title. Pass an empty string to
@@ -8377,17 +8378,17 @@ shell, on terminals that support the title stack.
 **Example:**
 
 ```lua
-maki.ui.set_window_title("maki: " .. session_name)
+llamaki.ui.set_window_title("maki: " .. session_name)
 -- Give the title back to the shell:
-maki.ui.set_window_title("")
+llamaki.ui.set_window_title("")
 ```
 
 ---
 
-### `maki.ui.input()` {#maki-ui-input}
+### `llamaki.ui.input()` {#llamaki-ui-input}
 
 ```lua
-maki.ui.input()
+llamaki.ui.input()
 ```
 
 Reads the chat input of the focused tab.
@@ -8404,7 +8405,7 @@ The returned table has:
 
 The table has no line or column. The example works them out. To open a
 window at the cursor, pass `anchor = "input_caret"` to
-[`open_win`](#maki-ui-open_win), an option unrelated to the selection
+[`open_win`](#llamaki-ui-open_win), an option unrelated to the selection
 `anchor` here.
 
 Requires the `session_read` [plugin permission](#plugin-permissions).
@@ -8414,7 +8415,7 @@ Requires the `session_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local st = maki.ui.input()
+local st = llamaki.ui.input()
 local before = st.text:sub(1, st.cursor)
 local line = select(2, before:gsub("\n", "")) -- 0-based
 local col = #before:match("[^\n]*$") -- in bytes
@@ -8422,10 +8423,10 @@ local col = #before:match("[^\n]*$") -- in bytes
 
 ---
 
-### `maki.ui.input_rules()` {#maki-ui-input_rules}
+### `llamaki.ui.input_rules()` {#llamaki-ui-input_rules}
 
 ```lua
-maki.ui.input_rules({opts})
+llamaki.ui.input_rules({opts})
 ```
 
 Sets a rule that marks the chat input in every tab, from a regex or a
@@ -8468,15 +8469,15 @@ pushed marks.
 
 ```lua
 -- Draw `$skill:go` as a ` go ` chip the cursor steps over:
-maki.ui.input_rules({
+llamaki.ui.input_rules({
   ns = "skill",
   pattern = [[\$skill:([\w-]+)]],
   mark = { conceal = " $1 ", hl = "accent", atomic = true },
 })
 -- And remove it again:
-maki.ui.input_rules({ ns = "skill" })
+llamaki.ui.input_rules({ ns = "skill" })
 -- Bold text without its stars, unless the cursor is on it:
-maki.ui.input_rules({
+llamaki.ui.input_rules({
   ns = "md",
   treesitter = {
     lang = "markdown",
@@ -8491,15 +8492,15 @@ maki.ui.input_rules({
 
 ---
 
-### `maki.ui.input_decorate()` {#maki-ui-input_decorate}
+### `llamaki.ui.input_decorate()` {#llamaki-ui-input_decorate}
 
 ```lua
-maki.ui.input_decorate({opts})
+llamaki.ui.input_decorate({opts})
 ```
 
 Replaces all the marks your plugin has in namespace `ns` of the chat
 input. Use it for looks that come from plugin state. When the look follows
-from the text, a [rule](#maki-ui-input_rules) fits better.
+from the text, a [rule](#llamaki-ui-input_rules) fits better.
 
 Keep a look that tracks something live, like ghost text at the cursor, in
 one namespace and replace it on `InputChanged`. Marks placed once, like
@@ -8525,9 +8526,9 @@ inside a multi-byte character, or `start` is past `stop`.
 **Example:**
 
 ```lua
-maki.api.create_autocmd("InputChanged", {
+llamaki.api.create_autocmd("InputChanged", {
   callback = function(ev)
-    maki.ui.input_decorate({
+    llamaki.ui.input_decorate({
       ns = "ghost",
       marks = { { start = ev.data.cursor, virt_text = { { "complete this", "dim" } }, virt_text_pos = "inline" } },
       version = ev.data.version,
@@ -8539,10 +8540,10 @@ maki.api.create_autocmd("InputChanged", {
 
 ---
 
-### `maki.ui.input_edit()` {#maki-ui-input_edit}
+### `llamaki.ui.input_edit()` {#llamaki-ui-input_edit}
 
 ```lua
-maki.ui.input_edit({opts})
+llamaki.ui.input_edit({opts})
 ```
 
 Replaces byte ranges of the chat input, as if the user had selected each
@@ -8575,7 +8576,7 @@ returns become newlines, and other control characters are dropped. With
 instead, since their offsets would no longer match. `ev.text` of
 `<Paste>` is already clean.
 
-It also needs `session_read`, like `maki.ui.input`. Its answer and its
+It also needs `session_read`, like `llamaki.ui.input`. Its answer and its
 errors tell where the user typed since `version`, so a plugin could
 learn the input from them.
 
@@ -8603,10 +8604,10 @@ Requires the `input` and `session_read` [plugin permissions](#plugin-permissions
 ```lua
 -- Insert each paste under a chip, in a namespace of its own.
 local pastes = 0
-maki.keymap.set("i", "<Paste>", function(ev)
+llamaki.keymap.set("i", "<Paste>", function(ev)
   local st = ev.input
   pastes = pastes + 1
-  local done = maki.ui.input_edit({
+  local done = llamaki.ui.input_edit({
     start = st.cursor, stop = st.cursor, text = ev.text,
     ns = "paste" .. pastes,
     marks = { { start = st.cursor, stop = st.cursor + #ev.text, conceal = "[pasted text]", atomic = true } },
@@ -8616,10 +8617,10 @@ maki.keymap.set("i", "<Paste>", function(ev)
 end)
 
 -- Wrap the selection in bold and keep the same words selected:
-local st = maki.ui.input()
+local st = llamaki.ui.input()
 if not st.anchor then return end
 local s, e = math.min(st.anchor, st.cursor), math.max(st.anchor, st.cursor)
-maki.ui.input_edit({
+llamaki.ui.input_edit({
   edits = {
     { start = s, stop = s, text = "**" },
     { start = e, stop = e, text = "**" },
@@ -8633,10 +8634,10 @@ maki.ui.input_edit({
 
 ---
 
-### `maki.ui.input_submit()` {#maki-ui-input_submit}
+### `llamaki.ui.input_submit()` {#llamaki-ui-input_submit}
 
 ```lua
-maki.ui.input_submit({opts})
+llamaki.ui.input_submit({opts})
 ```
 
 Sends the chat input the way Enter does, `/` commands, `!` lines, images,
@@ -8645,7 +8646,7 @@ Enter turns it into a new line, and `input_submit` sends it as it is.
 
 Use it to send what a key handler wrote, since `ev.fallback()` on `<CR>`
 refuses text that changed after the press, see
-[`maki.keymap.set`](/docs/lua-api/#maki-keymap-set).
+[`llamaki.keymap.set`](/docs/lua-api/#llamaki-keymap-set).
 
 It sends only while the input still holds `version`, so what goes out is
 the text your plugin planned against. After your own edit, pass the
@@ -8658,10 +8659,10 @@ A send needs the [plugin permissions](/docs/lua-api/#plugin-permissions)
 that doing the same thing directly needs:
 
 - A message needs `agent` and `session_write`, like
-  `maki.session.prompt`, also when it waits in the queue or is the retry
+  `llamaki.session.prompt`, also when it waits in the queue or is the retry
   Enter sends after a login.
 - A `!` or `!!` line needs `run`.
-- A `/` command needs what `maki.api.run_command` needs for it, so
+- A `/` command needs what `llamaki.api.run_command` needs for it, so
   `/yolo`, `/trust`, `/packupdate` and `/packdel` always fail.
 
 Besides the cases in [offsets and versions](#offsets-and-versions), the
@@ -8686,28 +8687,28 @@ call fails, and the input stays as it is, when:
 
 ```lua
 -- Spell out `lgtm` before sending:
-maki.keymap.set("i", "<CR>", function(ev)
+llamaki.keymap.set("i", "<CR>", function(ev)
   local st = ev.input
   local s, e = st.text:find("lgtm", 1, true)
   local version = st.version
   if s then
-    local r = maki.ui.input_edit({
+    local r = llamaki.ui.input_edit({
       start = s - 1, stop = e, text = "looks good to me",
       version = st.version, session_id = st.session_id,
     })
     if not r then return end
     version = r.version
   end
-  maki.ui.input_submit({ version = version, session_id = st.session_id })
+  llamaki.ui.input_submit({ version = version, session_id = st.session_id })
 end)
 ```
 
 ---
 
-### `maki.ui.chat_item()` {#maki-ui-chat_item}
+### `llamaki.ui.chat_item()` {#llamaki-ui-chat_item}
 
 ```lua
-maki.ui.chat_item({opts})
+llamaki.ui.chat_item({opts})
 ```
 
 Adds or updates a plugin-owned item in the transcript of one chat
@@ -8744,16 +8745,16 @@ the transcript when the plugin unloads, until the chat itself goes away.
 **Example:**
 
 ```lua
-maki.ui.chat_item({ id = id, session = sid, label = "monitor", title = cmd, status = "running" })
-maki.ui.chat_item({ id = id, session = sid, title = cmd, status = "done", detail = "exited (code 0)" })
+llamaki.ui.chat_item({ id = id, session = sid, label = "monitor", title = cmd, status = "running" })
+llamaki.ui.chat_item({ id = id, session = sid, title = cmd, status = "done", detail = "exited (code 0)" })
 ```
 
 ---
 
-### `maki.ui.status_segment()` {#maki-ui-status_segment}
+### `llamaki.ui.status_segment()` {#llamaki-ui-status_segment}
 
 ```lua
-maki.ui.status_segment({opts?})
+llamaki.ui.status_segment({opts?})
 ```
 
 Adds, updates, or removes one of the plugin's status bar segments, the
@@ -8784,23 +8785,23 @@ bar, so the call does nothing in headless modes.
 **Example:**
 
 ```lua
-maki.ui.status_segment({ id = "jobs", text = "3 running" })
-maki.ui.status_segment({ id = "jobs", remove = true })
-maki.ui.status_segment(nil) -- remove all of this plugin's
+llamaki.ui.status_segment({ id = "jobs", text = "3 running" })
+llamaki.ui.status_segment({ id = "jobs", remove = true })
+llamaki.ui.status_segment(nil) -- remove all of this plugin's
 ```
 
 
-## maki.ui.Win {#maki-ui-Win}
+## llamaki-ui-Win {#llamaki-ui-Win}
 
 Handle to a floating or split window. You get one from
-`maki.ui.open_win()`. Use `recv()` in a loop to handle keyboard
+`llamaki.ui.open_win()`. Use `recv()` in a loop to handle keyboard
 input, and call `close()` when done.
 
 Fields: `width`, `height` (initial content dimensions in columns/rows),
 `visible` (current visibility).
 
 ```lua
-local win = maki.ui.open_win(buf, { title = "Demo" })
+local win = llamaki.ui.open_win(buf, { title = "Demo" })
 while true do
   local ev = win:recv()
   if not ev or ev.key == "q" then break end
@@ -8819,7 +8820,7 @@ Win:recv({timeout_ms?})
 Waits for the next event from this window. Call this in a loop to build an interactive UI. Returns nil once the window is closed or the channel disconnects. Pass {timeout_ms} to also get `{type="timeout"}` events so your plugin can animate while idle.
 
 Event tables by type:
-- `{type="key", key}` -- keypress. {key} is in canonical `maki.keymap` notation: `"q"`, `"<CR>"`, `"<Esc>"`, `"<C-n>"`, `"<S-Tab>"`.
+- `{type="key", key}` -- keypress. {key} is in canonical `llamaki.keymap` notation: `"q"`, `"<CR>"`, `"<Esc>"`, `"<C-n>"`, `"<S-Tab>"`.
 - `{type="resize", width, height}` -- terminal was resized.
 - `{type="paste", text}` -- bracketed paste.
 - `{type="close"}` -- window was closed externally.
@@ -8989,14 +8990,14 @@ Returns true if the window is both open and visible (not hidden).
 **Returns:** (`boolean`) true if visible.
 
 
-## maki.ui.Buf {#maki-ui-Buf}
+## llamaki-ui-Buf {#llamaki-ui-Buf}
 
 A content buffer that holds styled lines of text. Create one with
-`maki.ui.buf()` and pass it to `maki.ui.open_win()` to show it in
+`llamaki.ui.buf()` and pass it to `llamaki.ui.open_win()` to show it in
 a floating or split window.
 
 ```lua
-local buf = maki.ui.buf()
+local buf = llamaki.ui.buf()
 buf:line("hello")
 buf:line({ { "world", "bold" } })
 ```
@@ -9017,7 +9018,7 @@ Colors accept "#rrggbb", a terminal color name like "blue" or "light-gray",
 or a palette index as a string like "4". Names must be spelled exactly,
 hyphens included. Named and indexed colors are left for the terminal to
 resolve, so they follow the user's palette. To mix a named style with colors
-of your own, `maki.ui.theme_style` hands back its parts.
+of your own, `llamaki.ui.theme_style` hands back its parts.
 
 Invalid UTF-8 shows as U+FFFD.
 
@@ -9155,7 +9156,7 @@ Calling `on()` again for the same event replaces the previous handler.
 
 ```lua
 buf:on("click", function(ev)
-  maki.ui.flash("Clicked row " .. ev.row)
+  llamaki.ui.flash("Clicked row " .. ev.row)
 end)
 ```
 
@@ -9228,7 +9229,7 @@ buf:blit(fb32, 160, 100, { format = "bgra", char = "█" })
 ```
 
 
-## maki.uv {#maki-uv}
+## llamaki-uv {#llamaki-uv}
 
 System and environment utilities, modelled after `vim.uv`.
 
@@ -9240,15 +9241,15 @@ Filesystem location queries (`cwd`, `os_homedir`) need `fs_read`, while
 `env`.
 
 ```lua
-local home = maki.uv.os_homedir()
+local home = llamaki.uv.os_homedir()
 ```
 
 ---
 
-### `maki.uv.cwd()` {#maki-uv-cwd}
+### `llamaki.uv.cwd()` {#llamaki-uv-cwd}
 
 ```lua
-maki.uv.cwd()
+llamaki.uv.cwd()
 ```
 
 Return the current working directory as an absolute path. Like `vim.uv.cwd`.
@@ -9260,16 +9261,16 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local cwd = maki.uv.cwd()
+local cwd = llamaki.uv.cwd()
 if cwd then print("working in: " .. cwd) end
 ```
 
 ---
 
-### `maki.uv.os_homedir()` {#maki-uv-os_homedir}
+### `llamaki.uv.os_homedir()` {#llamaki-uv-os_homedir}
 
 ```lua
-maki.uv.os_homedir()
+llamaki.uv.os_homedir()
 ```
 
 Return the current user's home directory. Like `vim.uv.os_homedir`.
@@ -9281,15 +9282,15 @@ Requires the `fs_read` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local home = maki.uv.os_homedir() -- e.g. "/home/user"
+local home = llamaki.uv.os_homedir() -- e.g. "/home/user"
 ```
 
 ---
 
-### `maki.uv.os_getenv()` {#maki-uv-os_getenv}
+### `llamaki.uv.os_getenv()` {#llamaki-uv-os_getenv}
 
 ```lua
-maki.uv.os_getenv({name})
+llamaki.uv.os_getenv({name})
 ```
 
 Look up the environment variable {name}. Like `vim.uv.os_getenv`.
@@ -9306,15 +9307,15 @@ Requires the `env` [plugin permission](#plugin-permissions).
 **Example:**
 
 ```lua
-local editor = maki.uv.os_getenv("EDITOR") or "vi"
+local editor = llamaki.uv.os_getenv("EDITOR") or "vi"
 ```
 
 ---
 
-### `maki.uv.gettimeofday()` {#maki-uv-gettimeofday}
+### `llamaki.uv.gettimeofday()` {#llamaki-uv-gettimeofday}
 
 ```lua
-maki.uv.gettimeofday()
+llamaki.uv.gettimeofday()
 ```
 
 Return the wall clock time since the Unix epoch. Like
@@ -9325,32 +9326,32 @@ Return the wall clock time since the Unix epoch. Like
 **Example:**
 
 ```lua
-local sec, usec = maki.uv.gettimeofday()
+local sec, usec = llamaki.uv.gettimeofday()
 local now_ms = sec * 1000 + usec // 1000
 ```
 
 
-## maki.version {#maki-version}
+## llamaki-version {#llamaki-version}
 
 Version parsing and comparison with the same API as Neovim's
-`vim.version`. `maki.version()` returns the running maki version as a
+`vim.version`. `llamaki.version()` returns the running maki version as a
 version table.
 
 Every function except `parse` takes a version table, a
 `{major, minor, patch}` tuple or a string, parsed loosely like
-`maki.version.parse`. A string that does not parse returns
+`llamaki.version.parse`. A string that does not parse returns
 `(nil, err)`. Any other type raises a Lua error.
 
 ```lua
-if maki.version.ge(maki.version(), "0.7.0") then ... end
+if llamaki.version.ge(llamaki.version(), "0.7.0") then ... end
 ```
 
 ---
 
-### `maki.version.parse()` {#maki-version-parse}
+### `llamaki.version.parse()` {#llamaki-version-parse}
 
 ```lua
-maki.version.parse({version}, {opts?})
+llamaki.version.parse({version}, {opts?})
 ```
 
 Parse a version string, such as "1.2.3-rc.1+build.5", into a version
@@ -9374,18 +9375,18 @@ unless it is a valid SemVer `-prerelease` or `+build` suffix.
 **Example:**
 
 ```lua
-local v = maki.version.parse("1.0.1-rc1+build.2")
+local v = llamaki.version.parse("1.0.1-rc1+build.2")
 print(v.major, v.prerelease, tostring(v)) -- 1  rc1  1.0.1-rc1+build.2
-maki.version.parse("git version 2.43.0") -- 2.43.0
-maki.version.parse("1.0", { strict = true }) -- nil, invalid version: "1.0"
+llamaki.version.parse("git version 2.43.0") -- 2.43.0
+llamaki.version.parse("1.0", { strict = true }) -- nil, invalid version: "1.0"
 ```
 
 ---
 
-### `maki.version.cmp()` {#maki-version-cmp}
+### `llamaki.version.cmp()` {#llamaki-version-cmp}
 
 ```lua
-maki.version.cmp({v1}, {v2})
+llamaki.version.cmp({v1}, {v2})
 ```
 
 Compare two versions by SemVer precedence. Build metadata is ignored, and
@@ -9401,20 +9402,20 @@ a prerelease sorts before its release.
 **Example:**
 
 ```lua
-maki.version.cmp({1, 0, 3}, "0.2.1") -- 1, nil
-maki.version.cmp("1.2.3-rc.2", "1.2.3-rc.10") -- -1, nil
-maki.version.cmp("v1.2", "1.2.0") -- 0, nil
+llamaki.version.cmp({1, 0, 3}, "0.2.1") -- 1, nil
+llamaki.version.cmp("1.2.3-rc.2", "1.2.3-rc.10") -- -1, nil
+llamaki.version.cmp("v1.2", "1.2.0") -- 0, nil
 ```
 
 ---
 
-### `maki.version.eq()` {#maki-version-eq}
+### `llamaki.version.eq()` {#llamaki-version-eq}
 
 ```lua
-maki.version.eq({v1}, {v2})
+llamaki.version.eq({v1}, {v2})
 ```
 
-Whether `v1 == v2`, by `maki.version.cmp` rules.
+Whether `v1 == v2`, by `llamaki.version.cmp` rules.
 
 **Parameters:**
 
@@ -9425,13 +9426,13 @@ Whether `v1 == v2`, by `maki.version.cmp` rules.
 
 ---
 
-### `maki.version.lt()` {#maki-version-lt}
+### `llamaki.version.lt()` {#llamaki-version-lt}
 
 ```lua
-maki.version.lt({v1}, {v2})
+llamaki.version.lt({v1}, {v2})
 ```
 
-Whether `v1 < v2`, by `maki.version.cmp` rules.
+Whether `v1 < v2`, by `llamaki.version.cmp` rules.
 
 **Parameters:**
 
@@ -9442,13 +9443,13 @@ Whether `v1 < v2`, by `maki.version.cmp` rules.
 
 ---
 
-### `maki.version.le()` {#maki-version-le}
+### `llamaki.version.le()` {#llamaki-version-le}
 
 ```lua
-maki.version.le({v1}, {v2})
+llamaki.version.le({v1}, {v2})
 ```
 
-Whether `v1 <= v2`, by `maki.version.cmp` rules.
+Whether `v1 <= v2`, by `llamaki.version.cmp` rules.
 
 **Parameters:**
 
@@ -9459,13 +9460,13 @@ Whether `v1 <= v2`, by `maki.version.cmp` rules.
 
 ---
 
-### `maki.version.gt()` {#maki-version-gt}
+### `llamaki.version.gt()` {#llamaki-version-gt}
 
 ```lua
-maki.version.gt({v1}, {v2})
+llamaki.version.gt({v1}, {v2})
 ```
 
-Whether `v1 > v2`, by `maki.version.cmp` rules.
+Whether `v1 > v2`, by `llamaki.version.cmp` rules.
 
 **Parameters:**
 
@@ -9476,13 +9477,13 @@ Whether `v1 > v2`, by `maki.version.cmp` rules.
 
 ---
 
-### `maki.version.ge()` {#maki-version-ge}
+### `llamaki.version.ge()` {#llamaki-version-ge}
 
 ```lua
-maki.version.ge({v1}, {v2})
+llamaki.version.ge({v1}, {v2})
 ```
 
-Whether `v1 >= v2`, by `maki.version.cmp` rules.
+Whether `v1 >= v2`, by `llamaki.version.cmp` rules.
 
 **Parameters:**
 
@@ -9493,10 +9494,10 @@ Whether `v1 >= v2`, by `maki.version.cmp` rules.
 
 ---
 
-### `maki.version.last()` {#maki-version-last}
+### `llamaki.version.last()` {#llamaki-version-last}
 
 ```lua
-maki.version.last({versions})
+llamaki.version.last({versions})
 ```
 
 Return the highest version in a list, as the element itself.
@@ -9510,26 +9511,26 @@ Return the highest version in a list, as the element itself.
 **Example:**
 
 ```lua
-maki.version.last({ "1.9.0", "1.10.0", "1.2.0" }) -- "1.10.0", nil
+llamaki.version.last({ "1.9.0", "1.10.0", "1.2.0" }) -- "1.10.0", nil
 ```
 
 
-## maki.yaml {#maki-yaml}
+## llamaki-yaml {#llamaki-yaml}
 
-YAML encoding and decoding. Works the same way as `maki.json`,
+YAML encoding and decoding. Works the same way as `llamaki.json`,
 but for YAML formatted strings.
 
 ```lua
-local t = maki.yaml.decode("greeting: hello")
+local t = llamaki.yaml.decode("greeting: hello")
 print(t.greeting)
 ```
 
 ---
 
-### `maki.yaml.encode()` {#maki-yaml-encode}
+### `llamaki.yaml.encode()` {#llamaki-yaml-encode}
 
 ```lua
-maki.yaml.encode({value})
+llamaki.yaml.encode({value})
 ```
 
 Turn a Lua value into a YAML string. Most Lua types work, but
@@ -9544,16 +9545,16 @@ circular references will return an error.
 **Example:**
 
 ```lua
-local s, err = maki.yaml.encode({ name = "maki", tags = { "ai", "agent" } })
+local s, err = llamaki.yaml.encode({ name = "maki", tags = { "ai", "agent" } })
 print(s)
 ```
 
 ---
 
-### `maki.yaml.decode()` {#maki-yaml-decode}
+### `llamaki.yaml.decode()` {#llamaki-yaml-decode}
 
 ```lua
-maki.yaml.decode({str})
+llamaki.yaml.decode({str})
 ```
 
 Parse a YAML string into a Lua value. Mappings become tables and
@@ -9568,17 +9569,17 @@ sequences become 1-indexed arrays.
 **Example:**
 
 ```lua
-local t, err = maki.yaml.decode("name: maki\nversion: 1")
+local t, err = llamaki.yaml.decode("name: maki\nversion: 1")
 print(t.name) -- maki
 ```
 
 
 ## Shared helper modules
 
-These ship inside maki; `require` them from any plugin. Small modules are
+These ship inside Llamaki; `require` them from any plugin. Small modules are
 shown as full source, larger ones as their public interface.
 
-### `require("maki.color")`
+### `require("llamaki.color")`
 
 ```lua
 --!strict
@@ -9607,7 +9608,7 @@ end
 return M
 ```
 
-### `require("maki.dir_listing")`
+### `require("llamaki.dir_listing")`
 
 ```lua
 -- Shared directory listing for index and list plugins, so every caller
@@ -9617,7 +9618,7 @@ function M.list(path, ctx)
 function M.view(text, ctx)
 ```
 
-### `require("maki.fuzzy_replace")`
+### `require("llamaki.fuzzy_replace")`
 
 ```lua
 M.NO_MATCH = "old_string not found in file"
@@ -9633,7 +9634,7 @@ M.EMPTY_OLD_STRING = "old_string must not be empty"
 function M.replace(content, old_string, new_string, replace_all)
 ```
 
-### `require("maki.list_nav")`
+### `require("llamaki.list_nav")`
 
 ```lua
 --!strict
@@ -9684,7 +9685,7 @@ ListNav.VIM_KEYS = table.freeze({
 function ListNav.handle_key(key: string, cursor: number, opts: Opts, move_to: (row: number) -> ()): boolean
 ```
 
-### `require("maki.list_picker")`
+### `require("llamaki.list_picker")`
 
 ```lua
 -- Draws the filter query and its blank spacer into {lines}, pins that height on
@@ -9734,7 +9735,7 @@ ListPicker.range_spans = range_spans
 ListPicker.clamp_parts = clamp_parts
 ```
 
-### `require("maki.output_limits")`
+### `require("llamaki.output_limits")`
 
 ```lua
 -- Shared per-tool output limit options, so the tools that support them
@@ -9794,7 +9795,7 @@ function Collector:result()
 function M.cut_middle(text, max_lines, max_bytes)
 ```
 
-### `require("maki.partial")`
+### `require("llamaki.partial")`
 
 ```lua
 --!strict
@@ -9809,7 +9810,7 @@ function M.cut_middle(text, max_lines, max_bytes)
 function M.cut(view, out: string, reason: string, timeout_secs: number, started_at: number)
 ```
 
-### `require("maki.provider_parse")`
+### `require("llamaki.provider_parse")`
 
 ```lua
 --!strict
@@ -9842,7 +9843,7 @@ function M.pricing(input: number?, output: number?, cache_write: number?, cache_
 function M.models(body: unknown, parse_row: (unknown) -> Row?): { Row }
 ```
 
-### `require("maki.scroll")`
+### `require("llamaki.scroll")`
 
 ```lua
 --!strict
@@ -9859,7 +9860,7 @@ end
 return scroll
 ```
 
-### `require("maki.shorten_path")`
+### `require("llamaki.shorten_path")`
 
 ```lua
 --!strict
@@ -9891,7 +9892,7 @@ end
 return shorten_path
 ```
 
-### `require("maki.test_helpers")`
+### `require("llamaki.test_helpers")`
 
 ```lua
 --!strict
@@ -9908,7 +9909,7 @@ function M.rmtree(dir: string)
 function M.report()
 ```
 
-### `require("maki.text_input")`
+### `require("llamaki.text_input")`
 
 ```lua
 --!strict
@@ -9971,7 +9972,7 @@ function TextInput.handle_key(self: TextInput, key: string): Result
 function TextInput.render(self: TextInput, prefix: string, prefix_width: number?, width: number?)
 ```
 
-### `require("maki.toast")`
+### `require("llamaki.toast")`
 
 ```lua
 --!strict
@@ -9985,7 +9986,7 @@ function TextInput.render(self: TextInput, prefix: string, prefix_width: number?
 function Toast.show(text: unknown, opts: Opts?)
 ```
 
-### `require("maki.tool_view")`
+### `require("llamaki.tool_view")`
 
 ```lua
 --!strict
@@ -10044,11 +10045,11 @@ function ToolView.restore(output: string, opts: Opts?): Buf
 function ToolView.restore_markdown(output: string, is_error: boolean?, opts: Opts): Buf
 ```
 
-### `require("maki.truncate")`
+### `require("llamaki.truncate")`
 
 ```lua
 --!strict
---- require("maki.truncate")(text, max_lines, max_bytes)
+--- require("llamaki.truncate")(text, max_lines, max_bytes)
 --- Cuts {text} to the limits and notes how many bytes it dropped. A nil limit
 --- is unlimited.
 ```

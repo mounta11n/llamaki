@@ -40,7 +40,7 @@ A request carries at most 100 images. Past that, Llamaki replaces the oldest 25 
 ## Plugin prompt overrides
 
 Plugins can replace a named prompt section or a complete template with
-[`llamaki.api.set_prompt`](/docs/lua-api/#maki-api-set_prompt). Llamaki keeps its
+[`llamaki.api.set_prompt`](/docs/lua-api/#llamaki-api-set_prompt). Llamaki keeps its
 coding defaults when no plugin replaces them.
 
 ```lua
@@ -76,7 +76,7 @@ Additive hints without `prompt` target all conversational prompts that contain
 the section.
 
 Use `content = ""` to remove default section text or supply an empty template.
-Use [`register_prompt_hint`](/docs/lua-api/#maki-api-register_prompt_hint) to add
+Use [`register_prompt_hint`](/docs/lua-api/#llamaki-api-register_prompt_hint) to add
 text to a section without replacing its default. Additive hints remain in an
 included section after its default is replaced.
 
@@ -167,10 +167,10 @@ Rule of thumb: when `AGENTS.md` grows past a screen, the new material probably w
 Naming the file saves the agent a search, which costs a tool call and a few hundred tokens. Type `@` in the chat input to open a completion popup, ranked like the `Ctrl+S` file picker:
 
 ```
-> explain @maki-ui/src/app/mo
+> explain @llamaki-ui/src/app/mo
                 ╭─────────────────────────────────╮
-                │ maki-ui/src/app/mod.rs          │
-                │ maki-ui/src/app/model.rs        │
+                │ llamaki-ui/src/app/mod.rs          │
+                │ llamaki-ui/src/app/model.rs        │
                 ╰ ↑/↓ move Enter insert Esc close ╯
 ```
 
@@ -216,7 +216,7 @@ llamaki -r <session-id>
 
 `LLAMAKI_DISABLE_AUTOCOMPACT=1` turns off the automatic compaction. A manual `/compact` still compacts.
 
-A plugin can let the model compact on its own. [`maki.session.request_compact`](/docs/lua-api/#maki-session-request_compact) queues the same compaction as `/compact`, with optional guidance text, so a plugin can wrap it in a `compact` tool. When the model calls that tool, Llamaki compacts before the next request and the run continues from the summary.
+A plugin can let the model compact on its own. [`llamaki.session.request_compact`](/docs/lua-api/#llamaki-session-request_compact) queues the same compaction as `/compact`, with optional guidance text, so a plugin can wrap it in a `compact` tool. When the model calls that tool, Llamaki compacts before the next request and the run continues from the summary.
 
 ## Background tasks
 

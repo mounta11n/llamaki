@@ -4,12 +4,12 @@ use std::sync::Arc;
 use color_eyre::Result;
 use color_eyre::eyre::Context;
 
-use maki_acp::ProjectStack;
-use maki_agent::tools::ToolRegistry;
-use maki_config::project::{self, ProjectDecision, TrustAnswer, TrustMode, policy_grant};
-use maki_config::{Config, load_env_files};
-use maki_lua::{InitFiles, Interaction, PluginHost};
-use maki_storage::StateDir;
+use llamaki_acp::ProjectStack;
+use llamaki_agent::tools::ToolRegistry;
+use llamaki_config::project::{self, ProjectDecision, TrustAnswer, TrustMode, policy_grant};
+use llamaki_config::{Config, load_env_files};
+use llamaki_lua::{InitFiles, Interaction, PluginHost};
+use llamaki_storage::StateDir;
 
 use crate::cli::Cli;
 use crate::interrupt::Interrupt;
@@ -61,11 +61,11 @@ pub async fn run(
 ) -> Result<()> {
     // Taken before any `.env` loads, so a child for another folder never sees this one's.
     let child_env = env::vars_os().collect();
-    let relay = maki_acp::RELAYED_ENVS
+    let relay = llamaki_acp::RELAYED_ENVS
         .iter()
         .all(|name| env::var_os(name).is_none());
     let storage = StateDir::resolve().context("resolve data directory")?;
-    maki_providers::model_registry::load(&storage);
+    llamaki_providers::model_registry::load(&storage);
 
     let cwd = env::current_dir().unwrap_or_else(|_| ".".into());
     let launch_dir = cwd.canonicalize().unwrap_or_else(|_| cwd.clone());
@@ -90,7 +90,7 @@ pub async fn run(
     warnings.extend(legacy_notice);
     super::report_warnings(warnings);
 
-    let timeouts = maki_providers::Timeouts::from(&config.provider);
+    let timeouts = llamaki_providers::Timeouts::from(&config.provider);
 
     let (model, warning) =
         setup::resolve_model(model_arg.as_deref(), &config.provider, &storage).await?;
@@ -106,7 +106,7 @@ pub async fn run(
 
     let event_handle = plugin_host.event_handle();
     let interrupt = Interrupt::install();
-    maki_acp::run(maki_acp::AcpParams {
+    llamaki_acp::run(llamaki_acp::AcpParams {
         stack: ProjectStack {
             model,
             config: config.agent,

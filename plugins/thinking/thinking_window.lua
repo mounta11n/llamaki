@@ -5,7 +5,7 @@
 
 local Picker = require("thinking_picker")
 
--- Mirrors THINKING_UNSUPPORTED_MSG in maki-ui, which is also what
+-- Mirrors THINKING_UNSUPPORTED_MSG in llamaki-ui, which is also what
 -- `maki.model.set` answers on a model without thinking support.
 local UNSUPPORTED = "Thinking requires a model that supports it"
 local FLASH_PREFIX = "Thinking: "

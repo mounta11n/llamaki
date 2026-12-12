@@ -10,8 +10,8 @@ Scripts to port:
 
 ## Before you write anything
 
-- If you are maki, load the `maki-plugin-dev` skill.
-  Otherwise read https://maki.sh/docs/providers/#plugin-providers and https://maki.sh/docs/lua-api/#maki-provider-register.
+- If you are llamaki, load the `llamaki-plugin-dev` skill.
+  Otherwise read https://maki.sh/docs/providers/#plugin-providers and https://maki.sh/docs/lua-api/#llamaki-provider-register.
   They define the API. Do not guess field names: an unknown key fails registration.
 {old_maki}- Read each script's source.
   You may run `<script> info` and `<script> models` to see the JSON they print.
@@ -47,7 +47,7 @@ Scripts to port:
   A static `base_url` only works with `codec`.
   If `resolve` returned a `base_url` and the script kept its `base`, return that `base_url` from an `auth` hook instead.
 - A secret from another program (`op`, `pass`, `gcloud`, `security`, `gh`, ...): run that same command from the hook with `maki.fn.jobstart({ ... })` and `maki.fn.jobwait(id, timeout_ms)`.
-  Both return nil and an error message on failure (missing binary, timeout), so raise it: `local id, err = maki.fn.jobstart({ ... }); if not id then error(err) end`, and the same for `jobwait`.
+  Both return nil and an error message on failure (missing binary, timeout), so raise it: `local id, err = llamaki.fn.jobstart({ ... }); if not id then error(err) end`, and the same for `jobwait`.
   Do not call the old script. An `auth` hook has 30 seconds, and `login` has no time limit.
 
 ## Details that are easy to get wrong
@@ -55,7 +55,7 @@ Scripts to port:
 - `maki.provider.register` takes one table. `slug` and `display_name` are required fields in it.
 - Every hook gets `ctx` first. Pass `ctx.slug` to `maki.provider.auth.get`, `set` and `clear`.
 - Call `maki.provider.auth.set` and `clear` inside hooks only, never at the top level of the file.
-- `maki.net.request` returns a response for a 4xx or 5xx too. Check `res.status`, then fail with `return nil, maki.provider.http_error(res)`.
+- `maki.net.request` returns a response for a 4xx or 5xx too. Check `res.status`, then fail with `return nil, llamaki.provider.http_error(res)`.
 - For any other failure, raise with `error("message")`. The message reaches me. `return nil, "message"` does not work.
 - `login` and `logout` return nothing.
 

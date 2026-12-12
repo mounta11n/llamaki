@@ -5,12 +5,14 @@ return {
     lint = { TableOperations = false, ImplicitReturn = false },
   },
   lute = {
-    check = { definitions = { maki = "./maki.d.luau" } },
+    -- `llamaki` is the primary global; `maki` is the same table under the name every older plugin
+    -- uses, so both definitions are generated and either spelling type-checks.
+    check = { definitions = { llamaki = "./llamaki.d.luau", maki = "./maki.d.luau" } },
     lint = {
       rulepaths = { "./lint" },
       ruleconfigs = {
         -- Test setup calls fail the test anyway, at the assertion that needed them.
-        dropped_maki_error = { ignores = { "**/tests/**", "lib/maki/test_helpers.lua" } },
+        dropped_maki_error = { ignores = { "**/tests/**", "lib/llamaki/test_helpers.lua" } },
       },
     },
   },

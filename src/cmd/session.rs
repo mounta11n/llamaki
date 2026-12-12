@@ -9,14 +9,14 @@ use color_eyre::Result;
 use color_eyre::eyre::{Context, Report, bail, eyre};
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
-use maki_agent::Transcript;
-use maki_agent::agent::SessionExport;
-use maki_agent::session::store_new;
-use maki_storage::id::MakiId;
-use maki_storage::paths;
-use maki_storage::sessions::{SessionClaim, SessionSummary};
-use maki_storage::{StateDir, now_epoch};
-use maki_ui::AppSession;
+use llamaki_agent::Transcript;
+use llamaki_agent::agent::SessionExport;
+use llamaki_agent::session::store_new;
+use llamaki_storage::id::MakiId;
+use llamaki_storage::paths;
+use llamaki_storage::sessions::{SessionClaim, SessionSummary};
+use llamaki_storage::{StateDir, now_epoch};
+use llamaki_ui::AppSession;
 
 /// Mirrors `AGE_UNITS` in the `sessions` picker plugin.
 const AGE_UNITS: [(u64, &str); 6] = [
@@ -172,7 +172,7 @@ fn confirm(id: MakiId) -> Result<bool> {
 fn terminal_budget() -> Option<usize> {
     std::io::stdout()
         .is_terminal()
-        .then(maki_ui::terminal_width)
+        .then(llamaki_ui::terminal_width)
         .flatten()
         .map(usize::from)
 }
@@ -301,9 +301,9 @@ fn format_row(cells: [&str; 4], widths: &[usize; 4]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use maki_agent::agent::NEWER_FORMAT;
-    use maki_agent::session::NOTHING_TO_STORE;
-    use maki_providers::Message;
+    use llamaki_agent::agent::NEWER_FORMAT;
+    use llamaki_agent::session::NOTHING_TO_STORE;
+    use llamaki_providers::Message;
     use serde_json::{Value, json};
     use tempfile::{TempDir, tempdir};
 

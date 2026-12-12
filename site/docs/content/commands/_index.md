@@ -100,24 +100,24 @@ local aliases = {
 }
 
 for _, alias in ipairs(aliases) do
-    maki.api.register_command({
+    llamaki.api.register_command({
         name = alias.name,
         description = alias.description,
         handler = function()
-            local ok, err = maki.api.run_command(alias.target)
+            local ok, err = llamaki.api.run_command(alias.target)
             if not ok then
-                maki.ui.flash("could not run " .. alias.target .. ": " .. err)
+                llamaki.ui.flash("could not run " .. alias.target .. ": " .. err)
             end
         end,
     })
 end
 ```
 
-Aliasing adds a name, so both stay in the palette. Any command works as a target, including MCP prompts and other plugins' commands. See [`maki.api.run_command`](/docs/lua-api/#maki-api-run_command) for matching and error handling, or [`maki.ui.action`](/docs/lua-api/#maki-ui-action) to bind a key instead of a name.
+Aliasing adds a name, so both stay in the palette. Any command works as a target, including MCP prompts and other plugins' commands. See [`maki.api.run_command`](/docs/lua-api/#llamaki-api-run_command) for matching and error handling, or [`maki.ui.action`](/docs/lua-api/#llamaki-ui-action) to bind a key instead of a name.
 
 ### What a plugin may run {#plugin-access}
 
-`run_command` only runs what the calling plugin's grants cover. Your `init.lua` counts as a plugin, and its grants come from `~/.config/maki/plugin.toml` (see [plugin permissions](/docs/lua-api/#plugin-permissions)). Commands not listed here run for any plugin. A command sent with [`maki.ui.input_submit`](/docs/lua-api/#maki-ui-input_submit) follows the same rules.
+`run_command` only runs what the calling plugin's grants cover. Your `init.lua` counts as a plugin, and its grants come from `~/.config/maki/plugin.toml` (see [plugin permissions](/docs/lua-api/#plugin-permissions)). Commands not listed here run for any plugin. A command sent with [`maki.ui.input_submit`](/docs/lua-api/#llamaki-ui-input_submit) follows the same rules.
 
 - Needs `fs_read`, `fs_write`: `/memory`.
 - Needs `fs_read`, `fs_write`, `net`, `run`, `env`, `agent`, `session_read`, `session_write`, `session_settings`: `/tasks`.

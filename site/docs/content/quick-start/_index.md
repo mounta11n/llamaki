@@ -135,6 +135,6 @@ Llamaki is a fork of [maki](https://github.com/tontinton/maki). If you have a
 `~/.config/maki/` directory, it keeps being read where it is, so your config,
 sessions and auth keys carry over without any step. New files land in
 `~/.config/llamaki/` once no `maki` directory is there. The Lua API answers to
-both `llamaki` and `maki`, so an `init.lua` that says `maki.setup` keeps working.
+both `llamaki` and `maki`, so an `init.lua` that says `llamaki.setup` keeps working.
 
 Which instruction file wins, when subdirectory rules load, and how skills and memory fit together: [Context](/docs/context/). All settings: [Configuration](/docs/configuration/).

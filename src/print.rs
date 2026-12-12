@@ -16,21 +16,21 @@ use std::time::{Duration, Instant};
 use clap::ValueEnum;
 use color_eyre::Result;
 use color_eyre::eyre::{Context, eyre};
-use maki_agent::headless::{self, BackgroundMode, InteractiveHandle, InteractiveParams};
-use maki_agent::permissions::PluginRuleStore;
-use maki_agent::session::Resumed;
-use maki_agent::tools::QUESTION_TOOL_NAME;
-use maki_agent::{
+use llamaki_agent::headless::{self, BackgroundMode, InteractiveHandle, InteractiveParams};
+use llamaki_agent::permissions::PluginRuleStore;
+use llamaki_agent::session::Resumed;
+use llamaki_agent::tools::QUESTION_TOOL_NAME;
+use llamaki_agent::{
     AgentConfig, AgentEvent, AgentInput, AgentMode, DoneReason, Envelope, HostPrompt, ImageSource,
     InputSource, PermissionsConfig, SteerKind,
 };
-use maki_config::{ModelPolicy, ProjectConfig, SessionDefaults};
-use maki_lua::session_snapshot::{HeadlessMeta, HeadlessSnapshot, MODE_BUILD};
-use maki_lua::{EventHandle, SessionEndReason};
-use maki_providers::TokenUsage;
-use maki_providers::model::Model;
-use maki_storage::id::SessionRef;
-use maki_storage::sessions::SessionClaim;
+use llamaki_config::{ModelPolicy, ProjectConfig, SessionDefaults};
+use llamaki_lua::session_snapshot::{HeadlessMeta, HeadlessSnapshot, MODE_BUILD};
+use llamaki_lua::{EventHandle, SessionEndReason};
+use llamaki_providers::TokenUsage;
+use llamaki_providers::model::Model;
+use llamaki_storage::id::SessionRef;
+use llamaki_storage::sessions::SessionClaim;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -46,9 +46,9 @@ fn load_images(paths: &[PathBuf]) -> Result<Vec<ImageSource>> {
     paths
         .iter()
         .map(|path| {
-            let media_type = maki_ui::image::media_type_for(path)
+            let media_type = llamaki_ui::image::media_type_for(path)
                 .ok_or_else(|| eyre!("unsupported image type: {}", path.display()))?;
-            maki_ui::image::load_file_image(path, media_type)
+            llamaki_ui::image::load_file_image(path, media_type)
                 .map_err(|e| eyre!("failed to load image: {e}"))
         })
         .collect()
@@ -244,7 +244,7 @@ pub struct PrintParams {
     pub verbose: bool,
     pub config: AgentConfig,
     pub permissions_config: PermissionsConfig,
-    pub timeouts: maki_providers::Timeouts,
+    pub timeouts: llamaki_providers::Timeouts,
     pub lua_handle: EventHandle,
     pub defaults: SessionDefaults,
     pub model_policy: Arc<ModelPolicy>,
@@ -305,7 +305,7 @@ pub async fn run(params: PrintParams) -> Result<Interrupt> {
     let initial_wd = std::env::current_dir().unwrap_or_else(|_| ".".into());
     let cwd = initial_wd.to_string_lossy().into_owned();
     let (mcp_handle, mcp_config_errors) =
-        maki_agent::mcp::start_connected(&initial_wd, project_config.clone()).await;
+        llamaki_agent::mcp::start_connected(&initial_wd, project_config.clone()).await;
     if !mcp_config_errors.is_empty() {
         eprintln!("MCP config error: {mcp_config_errors}");
     }
@@ -397,7 +397,7 @@ pub async fn run(params: PrintParams) -> Result<Interrupt> {
         // Folded in first, so a plugin handling `TurnEnd` finds the finished
         // totals when it calls `maki.session.read()`.
         snapshot.observe(&envelope);
-        maki_lua::agent_autocmd::dispatch(&lua_handle, &session_id, &envelope);
+        llamaki_lua::agent_autocmd::dispatch(&lua_handle, &session_id, &envelope);
         let Envelope {
             ref event,
             ref subagent,
@@ -575,8 +575,8 @@ fn dropped_prompt<'a>(event: &'a AgentEvent, parent_tool_use_id: Option<&str>) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use maki_agent::RunTotals;
-    use maki_providers::TokenUsage;
+    use llamaki_agent::RunTotals;
+    use llamaki_providers::TokenUsage;
     use test_case::test_case;
 
     const DROP_REASON: &str = "blocked by a plugin";

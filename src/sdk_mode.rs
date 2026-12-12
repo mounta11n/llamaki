@@ -15,23 +15,23 @@ use std::time::Instant;
 
 use color_eyre::Result;
 use color_eyre::eyre::{Context, eyre};
-use maki_agent::headless::{self, BackgroundMode, InteractiveHandle, InteractiveParams};
-use maki_agent::mcp;
-use maki_agent::permissions::{PermissionAnswer, PluginRuleStore, TaggedAnswer};
-use maki_agent::prompt::ResolvedPrompts;
-use maki_agent::session::Resumed;
-use maki_agent::tools::QUESTION_TOOL_NAME;
-use maki_agent::{
+use llamaki_agent::headless::{self, BackgroundMode, InteractiveHandle, InteractiveParams};
+use llamaki_agent::mcp;
+use llamaki_agent::permissions::{PermissionAnswer, PluginRuleStore, TaggedAnswer};
+use llamaki_agent::prompt::ResolvedPrompts;
+use llamaki_agent::session::Resumed;
+use llamaki_agent::tools::QUESTION_TOOL_NAME;
+use llamaki_agent::{
     AgentConfig, AgentEvent, AgentInput, AgentMode, DoneReason, Envelope, InputSource,
     PermissionsConfig, RunTotals, SessionEndReason, SessionEvents, SteerKind,
 };
-use maki_config::{ModelPolicy, ProjectConfig, SessionDefaults};
-use maki_lua::session_snapshot::{HeadlessMeta, HeadlessSnapshot, MODE_BUILD, MODE_PLAN};
-use maki_providers::model::Model;
-use maki_providers::{ImageSource, StopReason, Timeouts, TokenUsage};
-use maki_storage::id::SessionRef;
-use maki_storage::sessions::SessionClaim;
-use maki_storage::stdin;
+use llamaki_config::{ModelPolicy, ProjectConfig, SessionDefaults};
+use llamaki_lua::session_snapshot::{HeadlessMeta, HeadlessSnapshot, MODE_BUILD, MODE_PLAN};
+use llamaki_providers::model::Model;
+use llamaki_providers::{ImageSource, StopReason, Timeouts, TokenUsage};
+use llamaki_storage::id::SessionRef;
+use llamaki_storage::sessions::SessionClaim;
+use llamaki_storage::stdin;
 use serde::Serialize;
 use serde_json::Value;
 use tokio::io::{AsyncWriteExt, stdout};
@@ -469,8 +469,8 @@ pub struct SdkParams {
     pub model_policy: Arc<ModelPolicy>,
     pub plugin_rules: Arc<PluginRuleStore>,
     /// Plugins loaded here still want turn events, and this is what fires
-    /// them the way `maki-ui` does.
-    pub lua_handle: maki_lua::EventHandle,
+    /// them the way `llamaki-ui` does.
+    pub lua_handle: llamaki_lua::EventHandle,
     pub project_config: ProjectConfig,
 }
 
@@ -981,7 +981,7 @@ struct EventPump {
     /// The run the last event belonged to. A new one starts a turn.
     run_id: Option<u64>,
     request_counter: u64,
-    lua_handle: maki_lua::EventHandle,
+    lua_handle: llamaki_lua::EventHandle,
     session_id: String,
     snapshot: HeadlessSnapshot,
 }
@@ -994,7 +994,7 @@ impl EventPump {
                 // Folded in first, so a plugin handling `TurnEnd` finds the
                 // finished totals when it calls `maki.session.read()`.
                 self.snapshot.observe(&envelope);
-                maki_lua::agent_autocmd::dispatch(&self.lua_handle, &self.session_id, &envelope);
+                llamaki_lua::agent_autocmd::dispatch(&self.lua_handle, &self.session_id, &envelope);
                 if let Err(e) = self.handle(envelope) {
                     warn!(error = %e, "sdk event pump stopped");
                     break;
@@ -1309,8 +1309,8 @@ mod tests {
     use std::iter;
     use std::time::Duration;
 
-    use maki_agent::SubagentInfo;
-    use maki_config::ToolKey;
+    use llamaki_agent::SubagentInfo;
+    use llamaki_config::ToolKey;
     use test_case::test_case;
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
@@ -1659,7 +1659,7 @@ mod tests {
         let result = resolve_set_model(
             Some(&Value::Null),
             &startup,
-            &maki_config::ModelPolicy::default(),
+            &llamaki_config::ModelPolicy::default(),
         )
         .await
         .unwrap();
@@ -1669,7 +1669,7 @@ mod tests {
     #[tokio::test]
     async fn resolve_set_model_rejects_disallowed_exact_spec() {
         let startup = Model::from_spec("anthropic/claude-sonnet-4-20250514").unwrap();
-        let raw: maki_config::RawConfig = serde_json::from_value(serde_json::json!({
+        let raw: llamaki_config::RawConfig = serde_json::from_value(serde_json::json!({
             "provider": {"allowed_models": [startup.spec()]}
         }))
         .unwrap();
@@ -1746,7 +1746,7 @@ mod tests {
         answer_tx: UnboundedSender<String>,
     ) -> (EventPump, UnboundedReceiver<String>) {
         let (out_tx, out_rx) = unbounded_channel();
-        let session_id = SessionRef::from(maki_storage::id::MakiId::generate());
+        let session_id = SessionRef::from(llamaki_storage::id::MakiId::generate());
         let pump = EventPump {
             writer: SdkWriter {
                 session_id: session_id.clone(),
@@ -1766,7 +1766,7 @@ mod tests {
             reported: RunTotals::default(),
             run_id: None,
             request_counter: 0,
-            lua_handle: maki_lua::EventHandle::disconnected_for_test(),
+            lua_handle: llamaki_lua::EventHandle::disconnected_for_test(),
             session_id: session_id.to_string(),
             snapshot: HeadlessSnapshot::default(),
         };
@@ -1791,7 +1791,7 @@ mod tests {
     /// still report everything queued ahead of it.
     #[tokio::test]
     async fn pump_ends_at_stream_close_with_a_retained_sender() {
-        let (guard, events) = maki_agent::event_stream();
+        let (guard, events) = llamaki_agent::event_stream();
         let retained = guard.sender(0);
         let (pump, mut out_rx) = test_pump(PermissionMode::Default, unbounded_channel().0);
         let pump = pump.spawn(events);

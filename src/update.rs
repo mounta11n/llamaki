@@ -1,10 +1,10 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use maki_storage::paths::canonicalize_clean;
-use maki_storage::stdin;
-use maki_storage::version::{self, VersionError};
-use maki_storage::{StateDir, StorageError};
+use llamaki_storage::paths::canonicalize_clean;
+use llamaki_storage::stdin;
+use llamaki_storage::version::{self, VersionError};
+use llamaki_storage::{StateDir, StorageError};
 
 #[cfg(not(windows))]
 const INSTALLER: Installer = Installer {
@@ -261,7 +261,7 @@ pub async fn update(skip_confirm: bool, no_color: bool) -> Result<(), UpdateErro
     if no_color {
         println!("{script}");
     } else {
-        println!("{}", maki_ui::highlight_ansi(INSTALLER.lang, &script));
+        println!("{}", llamaki_ui::highlight_ansi(INSTALLER.lang, &script));
     }
 
     if !skip_confirm && !prompt_yes(&install_dir).await {

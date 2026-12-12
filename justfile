@@ -20,7 +20,7 @@ test *ARGS:
 lint:
     cargo clippy --all --all-targets -- -D warnings
 
-# Narrow it down, e.g. `just bench -p maki-ui --bench input`.
+# Narrow it down, e.g. `just bench -p llamaki-ui --bench input`.
 bench *ARGS:
     cargo bench {{ARGS}}
 
@@ -64,10 +64,10 @@ pylint:
     ty check scripts/
 
 gen-docs:
-    cargo run -p maki-docgen
+    cargo run -p llamaki-docgen
 
 gen-docs-check:
-    cargo run -p maki-docgen -- --check
+    cargo run -p llamaki-docgen -- --check
 
 machete:
     cargo machete

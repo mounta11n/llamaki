@@ -10,10 +10,10 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use maki_providers::plugin;
-use maki_providers::spec::ProviderRegistry;
-use maki_storage::paths::{self, tilde};
-use maki_storage::{StateDir, model, version};
+use llamaki_providers::plugin;
+use llamaki_providers::spec::ProviderRegistry;
+use llamaki_storage::paths::{self, tilde};
+use llamaki_storage::{StateDir, model, version};
 
 use crate::update;
 
@@ -143,7 +143,7 @@ pub fn unported(dir: &Path) -> Vec<Script> {
 pub fn startup_warning() -> Option<String> {
     let dir = providers_dir()?;
     let scripts = unported(&dir);
-    (!scripts.is_empty()).then(|| maki_lua::sanitize_message(&warning(&dir, &scripts)))
+    (!scripts.is_empty()).then(|| llamaki_lua::sanitize_message(&warning(&dir, &scripts)))
 }
 
 /// Why `slug` is unknown, when an unported script is what used to serve it.

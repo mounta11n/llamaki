@@ -600,7 +600,7 @@ Env `<SLUG>_BASE_URL` still wins over both the plan and a `base_url` in this fil
 A [Lua plugin](/docs/plugins/) can add a provider. Call `maki.provider.register` at the top level of the plugin file, and its models become `{slug}/{model_id}` (e.g. `acme/acme-large`) in `/model` and the picker. They get the same retries, pricing and usage accounting as a built-in provider.
 
 ```lua
-maki.provider.register({
+llamaki.provider.register({
   slug = "acme",
   display_name = "Acme",
   codec = "openai",
@@ -623,9 +623,9 @@ env = true
 net_hosts = ["api.acme.com"]
 ```
 
-Maki sends the provider's credentials only to those hosts, plus any origin you set yourself with `<SLUG>_BASE_URL` or `providers.toml`. The `base_url` must be `https`, or `http` on loopback. See [plugin egress](/docs/permissions/#plugin-egress-net-hosts) for the pattern syntax.
+Maki sends the provider's credentials only to those hosts, plus any origin you set yourself with `<SLUG>_BASE_URL` or `providers.toml`. The `base_url` must be `https`, or `http` on loopback. See [plugin egress](/docs/permissions/#plugin-egress-net_hosts) for the pattern syntax.
 
-The [Lua API](/docs/lua-api/#maki-provider-register) lists every field. This section explains the choices.
+The [Lua API](/docs/lua-api/#llamaki-provider-register) lists every field. This section explains the choices.
 
 ### Granted slugs
 
@@ -704,7 +704,7 @@ Every hook is optional. Without any, the provider reads its key from `api_key_en
 | `login(ctx)` | `maki auth login <slug>` |
 | `logout(ctx)` | `maki auth logout <slug>` |
 
-Each hook gets a [`ctx`](/docs/lua-api/#maki-provider-register) table first, with the slug, the current origin and headers, and a `ctx.get_json` helper. Build URLs from `ctx.base_url` so side calls follow a user who points the slug at a gateway. To fail, return `nil, err` with an error from `ctx.get_json` or `maki.provider.http_error`, and Maki retries as it would for a built-in provider.
+Each hook gets a [`ctx`](/docs/lua-api/#llamaki-provider-register) table first, with the slug, the current origin and headers, and a `ctx.get_json` helper. Build URLs from `ctx.base_url` so side calls follow a user who points the slug at a gateway. To fail, return `nil, err` with an error from `ctx.get_json` or `maki.provider.http_error`, and Maki retries as it would for a built-in provider.
 
 Credentials resolve on the first request. A provider with missing or expired credentials stays in the picker and fails when you send a message, like a built-in provider with no API key.
 
@@ -719,9 +719,9 @@ Credentials resolve on the first request. A provider with missing or expired cre
 `maki.provider.auth` stores credentials for the plugin's own slugs:
 
 ```lua
-maki.provider.auth.set("acme", { access_token = token, expires_at = when })
-local creds = maki.provider.auth.get("acme")
-maki.provider.auth.clear("acme")
+llamaki.provider.auth.set("acme", { access_token = token, expires_at = when })
+local creds = llamaki.provider.auth.get("acme")
+llamaki.provider.auth.clear("acme")
 ```
 
 The value is any JSON object. Each slug gets its own file at `~/.local/state/maki/auth/plugins/<slug>.json`, with mode 0600, atomic writes and a lock against other Maki processes. An `auth` hook can call `set` to save a refreshed token.
@@ -776,16 +776,16 @@ A script that kept credentials in its own file can import them on first use, so 
 
 ```lua
 local function credentials()
-  local stored = maki.provider.auth.get("acme")
+  local stored = llamaki.provider.auth.get("acme")
   if stored then
     return stored
   end
-  local text = maki.fs.read(maki.fs.normalize("~/.local/state/maki/auth/acme.json"))
+  local text = llamaki.fs.read(llamaki.fs.normalize("~/.local/state/maki/auth/acme.json"))
   if not text then
     return nil
   end
-  local imported = maki.json.decode(text)
-  maki.provider.auth.set("acme", imported)
+  local imported = llamaki.json.decode(text)
+  llamaki.provider.auth.set("acme", imported)
   return imported
 end
 ```

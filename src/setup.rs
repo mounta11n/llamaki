@@ -7,14 +7,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use color_eyre::Result;
 use color_eyre::eyre::{Context, bail, eyre};
 
-use maki_config::{ModelPolicy, ProviderConfig, SessionDefaults};
-use maki_providers::model::{Model, ModelError, ModelTier};
-use maki_providers::provider::provider_for_slug;
-use maki_providers::spec::ProviderRegistry;
-use maki_providers::{AgentError, Timeouts, custom, plugin};
-use maki_storage::StateDir;
-use maki_storage::log::RotatingFileWriter;
-use maki_storage::model::{read_model, read_thinking};
+use llamaki_config::{ModelPolicy, ProviderConfig, SessionDefaults};
+use llamaki_providers::model::{Model, ModelError, ModelTier};
+use llamaki_providers::provider::provider_for_slug;
+use llamaki_providers::spec::ProviderRegistry;
+use llamaki_providers::{AgentError, Timeouts, custom, plugin};
+use llamaki_storage::StateDir;
+use llamaki_storage::log::RotatingFileWriter;
+use llamaki_storage::model::{read_model, read_thinking};
 use serde_json::Value;
 use tracing::{Event, Subscriber};
 use tracing_subscriber::EnvFilter;
@@ -175,11 +175,11 @@ fn user_provider_models() -> impl Iterator<Item = Model> {
 /// `init_logging` and the bundled load, or the warning has nowhere to go and
 /// no declaration to check.
 pub fn warn_ignored_provider_fields() {
-    for (slug, def) in &maki_config::providers::ProvidersConfig::load().providers {
+    for (slug, def) in &llamaki_config::providers::ProvidersConfig::load().providers {
         if !ProviderRegistry::is_shipped(slug) || ProviderRegistry::get(slug).is_none() {
             continue;
         }
-        let ignored = maki_config::providers::ignored_builtin_fields(slug, def);
+        let ignored = llamaki_config::providers::ignored_builtin_fields(slug, def);
         if ignored.is_empty() {
             continue;
         }
@@ -216,8 +216,8 @@ pub fn install_panic_log_hook() {
 /// Telemetry is opt-in and must never stop maki from starting, so a bad
 /// setting is a warning in the log, not an error to the user. Call this after
 /// `init_logging` or the warning has nowhere to go.
-pub fn init_telemetry(config: &maki_config::TelemetryConfig) {
-    if let Err(error) = maki_otel::init(config) {
+pub fn init_telemetry(config: &llamaki_config::TelemetryConfig) {
+    if let Err(error) = llamaki_otel::init(config) {
         tracing::warn!(%error, "telemetry disabled");
     }
 }
@@ -226,7 +226,7 @@ pub fn init_telemetry(config: &maki_config::TelemetryConfig) {
 /// unattributed.
 pub fn report_session_start(start_type: &'static str, session_id: Option<impl Display>) {
     let id = session_id.map(|id| id.to_string());
-    maki_otel::emit::session_started(start_type, id.as_deref());
+    llamaki_otel::emit::session_started(start_type, id.as_deref());
 }
 
 /// The writer every event goes through.
@@ -331,7 +331,7 @@ where
 /// Logging is the first thing to set up and the last thing allowed to stop the
 /// program, but a failure here used to be swallowed whole, so an unwritable log
 /// dir looked exactly like an idle one: no logs, no reason, no clue.
-pub fn init_logging(storage_config: &maki_config::StorageConfig, project: &Path) {
+pub fn init_logging(storage_config: &llamaki_config::StorageConfig, project: &Path) {
     let writer =
         match RotatingFileWriter::new(storage_config.max_log_bytes, storage_config.max_log_files) {
             Ok(writer) => writer,

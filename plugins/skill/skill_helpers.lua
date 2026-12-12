@@ -29,21 +29,31 @@ function M.skill_fields(fm, fallback_name)
 end
 
 function M.build_skill_list(skills)
-  local sorted = {}
-  for _, s in pairs(skills) do
-    sorted[#sorted + 1] = s
+  local named = {}
+  for name, s in pairs(skills) do
+    named[#named + 1] = { name = name, skill = s }
   end
-  table.sort(sorted, function(a, b)
+  table.sort(named, function(a, b)
     return a.name < b.name
   end)
 
-  if #sorted == 0 then
+  if #named == 0 then
     return "\n\n<available_skills>\nNo skills available.\n</available_skills>"
   end
 
+  -- One skill can answer to two names, and it still gets one line: the extra
+  -- names follow the first, so the model sees each skill once.
   local lines = {}
-  for _, s in ipairs(sorted) do
-    lines[#lines + 1] = "- " .. s.name .. ": " .. s.description
+  local line_of = {}
+  for _, entry in ipairs(named) do
+    local at = line_of[entry.skill]
+    if not at then
+      at = #lines + 1
+      line_of[entry.skill] = at
+      lines[at] = "- " .. entry.name .. ": " .. entry.skill.description
+    else
+      lines[at] = lines[at] .. " (also: " .. entry.name .. ")"
+    end
   end
   return "\n\n<available_skills>\n" .. table.concat(lines, "\n") .. "\n</available_skills>"
 end

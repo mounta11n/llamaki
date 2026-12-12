@@ -23,13 +23,13 @@ git log --oneline <last-sync-sha>..upstream/main
 ```
 
 - **Take** (cherry-pick `-x`, so the upstream SHA stays in the message): fixes in
-  `maki-providers` (API changes, auth), security fixes, agent-loop and storage
+  `llamaki-providers` (API changes, auth), security fixes, agent-loop and storage
   bug fixes.
 - **Skip**: UI/layout/theme changes. The status bar, tool rows and thinking
   blocks are deliberately different here; taking upstream's side in a conflict
   silently deletes fork behavior. Expect conflicts in
-  `maki-ui/src/components/status_bar.rs`, `tool_display.rs`, `theme.rs`,
-  `maki-config/src/lib.rs` and the generated docs.
+  `llamaki-ui/src/components/status_bar.rs`, `tool_display.rs`, `theme.rs`,
+  `llamaki-config/src/lib.rs` and the generated docs.
 - Record the last reviewed upstream SHA here after each sync, and note skipped
   commits that are worth a second look.
 
@@ -76,7 +76,23 @@ Two fork gotchas, both handled once:
    version, referers) and OTel metric/event names intentionally unchanged.
    Still maki-flavored: `banner.png`, the static website (`site/index.html`,
    plugin gallery), and the generated lua-api/`maki.d.luau` names (step 3).
-3. Crates: `maki-*` → `llamaki-*` in one scripted commit, no behavior change.
-   Includes the docgen/lua-api rename, so hand-written docs can then link to
-   `#llamaki-…` anchors (they point at `#maki-…` for now).
+3. Done: crates and the Lua surface. Crate dirs and package names are
+   `llamaki-*` (`llamaki-lua`, `llamaki-ui`, …), and the binary is `llamaki`.
+   The Lua side is now primary-llamaki with the old names as working aliases:
+   - The shared modules live in `plugins/lib/llamaki`, the only copy, and
+     `require("llamaki.x")` is canonicalized to `require("maki.x")` before the
+     cache, so both spellings are one instance
+     (`canonical_bundled_module` in `llamaki-lua/src/runtime.rs`).
+   - `min_llamaki_version` is the manifest field; `min_maki_version` is still
+     read when the new one is absent, and the new field wins when both are set.
+   - The builtin skill is `llamaki-plugin-dev`, and `maki-plugin-dev` resolves
+     to the same skill (listed once, alias in parentheses).
+   - `plugins/llamaki.d.luau` (`declare llamaki`) is generated next to
+     `plugins/maki.d.luau`; both are registered in `plugins/.config.luau`.
+   - Generated lua-api docs, their anchors (`#llamaki-…`) and every generated
+     page link to them. The lint rule `dropped_maki_error` keeps its id and
+     recognizes both `maki.*` and `llamaki.*`. `gen-docs-check` also fails on a
+     link to an anchor the Lua API page does not carry.
+   - Deliberately still maki: `banner.png` and the static website
+     (`site/index.html`, plugin gallery, `maki.sh`).
 4. Polish: verify `sha256sums.txt` in the installers, prerelease parsing.

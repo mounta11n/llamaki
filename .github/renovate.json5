@@ -40,7 +40,7 @@
     {
       customType: 'regex',
       description: "Copilot's API version has no listing, so follow the one opencode pins",
-      managerFilePatterns: ['/^maki-providers/src/providers/copilot/mod\\.rs$/'],
+      managerFilePatterns: ['/^llamaki-providers/src/providers/copilot/mod\\.rs$/'],
       matchStrings: ['const API_VERSION_HEADER: &str = "(?<currentValue>\\d{4}-\\d{2}-\\d{2})";'],
       depNameTemplate: 'copilot-api-version',
       datasourceTemplate: 'custom.copilot-api-version',

@@ -4,26 +4,26 @@ use std::path::Path;
 use color_eyre::Result;
 use color_eyre::eyre::{Context, bail};
 
-use maki_agent::HostPrompt;
-use maki_agent::mcp::{config as mcp_config, oauth as mcp_oauth};
-use maki_agent::tools::ToolRegistry;
-use maki_config::project::{self, TrustMode};
-use maki_config::providers::{
+use llamaki_agent::HostPrompt;
+use llamaki_agent::mcp::{config as mcp_config, oauth as mcp_oauth};
+use llamaki_agent::tools::ToolRegistry;
+use llamaki_config::project::{self, TrustMode};
+use llamaki_config::providers::{
     ProviderDef, ProvidersConfig, all_builtins, builtin_provider, resolve_api_key_env,
     resolve_base_url, resolve_default_model, resolve_display_name, resolve_login_url, slugify,
 };
-use maki_providers::provider::{ProviderStatus, fetch_all_models};
-use maki_providers::spec::Owner;
-use maki_providers::{ProviderData, catalog_providers};
-use maki_providers::{copilot_auth, openai_auth, plugin, xai_auth};
-use maki_storage::StateDir;
-use maki_storage::auth::ProviderCredentials;
-use maki_storage::auth::{
+use llamaki_providers::provider::{ProviderStatus, fetch_all_models};
+use llamaki_providers::spec::Owner;
+use llamaki_providers::{ProviderData, catalog_providers};
+use llamaki_providers::{copilot_auth, openai_auth, plugin, xai_auth};
+use llamaki_storage::StateDir;
+use llamaki_storage::auth::ProviderCredentials;
+use llamaki_storage::auth::{
     delete_plugin_auth, delete_provider_credentials, load_plugin_auth, load_provider_credentials,
     load_tokens, lock_credentials_async, save_provider_credentials,
 };
-use maki_storage::model::persist_model;
-use maki_storage::stdin;
+use llamaki_storage::model::persist_model;
+use llamaki_storage::stdin;
 
 use crate::cli::{PromptArgs, PromptVariant};
 use crate::provider_scripts;
@@ -46,7 +46,7 @@ pub async fn auth_login(provider: Option<&str>, storage: &StateDir) -> Result<()
             if builtin_provider(&slug).is_none()
                 && !plugin::is_registered(&slug)
                 && ProvidersConfig::load().get(&slug).is_none()
-                && let Some(provider_data) = maki_providers::catalog_provider(&slug).await
+                && let Some(provider_data) = llamaki_providers::catalog_provider(&slug).await
             {
                 login_catalog_provider(provider_data, storage).await?;
             } else {
@@ -399,7 +399,7 @@ async fn login_custom(storage: &StateDir) -> Result<()> {
 
 async fn select_plan(
     slug: &str,
-    builtin: Option<&'static maki_config::providers::BuiltInProvider>,
+    builtin: Option<&'static llamaki_config::providers::BuiltInProvider>,
     def: Option<&ProviderDef>,
 ) -> Result<Option<String>> {
     let plans = builtin.and_then(|b| b.plans);
@@ -626,7 +626,7 @@ pub async fn models(
 
     let mut refresh_failure = None;
     if refresh {
-        match maki_providers::refresh_catalog().await {
+        match llamaki_providers::refresh_catalog().await {
             Ok(true) => eprintln!("models.dev catalog has been refreshed"),
             Ok(false) => eprintln!(
                 "models.dev cache has been refreshed; plugins had already loaded the catalog, so the next run lists the new one"
@@ -677,7 +677,7 @@ pub async fn index(
         .tool
         .parse(&input)
         .map_err(|e| color_eyre::eyre::eyre!("parse index input: {e}"))?;
-    let ctx = maki_agent::tools::cli_tool_ctx();
+    let ctx = llamaki_agent::tools::cli_tool_ctx();
     let result = inv.execute(&ctx).await;
     match result.output {
         Ok(output) => print!("{}", output.as_text()),
@@ -721,7 +721,7 @@ pub async fn mcp_auth(server: &str, storage: &StateDir, trust_mode: TrustMode) -
 }
 
 pub fn mcp_logout(server: &str, storage: &StateDir) -> Result<()> {
-    let deleted = maki_storage::auth::delete_mcp_auth(storage, server)?;
+    let deleted = llamaki_storage::auth::delete_mcp_auth(storage, server)?;
     if deleted {
         eprintln!("Removed OAuth credentials for MCP server '{server}'");
     } else {
@@ -742,13 +742,13 @@ pub async fn prompt(
     no_jit: bool,
     trust_mode: TrustMode,
 ) -> Result<()> {
-    use maki_agent::agent::{load_instruction_text, plan_mode_update};
-    use maki_agent::prompt::PromptId;
-    use maki_agent::template;
-    use maki_agent::tools::{
+    use llamaki_agent::agent::{load_instruction_text, plan_mode_update};
+    use llamaki_agent::prompt::PromptId;
+    use llamaki_agent::template;
+    use llamaki_agent::tools::{
         DescriptionContext, RequestTools, ToolAudience, ToolFilter, ToolRegistry,
     };
-    use maki_providers::Model;
+    use llamaki_providers::Model;
 
     if plan && !matches!(variant, PromptVariant::System) {
         bail!("--plan can only be used with the 'system' prompt variant");

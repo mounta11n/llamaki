@@ -2,8 +2,8 @@ local SKILL_FILE = "SKILL.md"
 local NOT_FOUND = "skill not found: "
 local REFERENCE_FILE = "lua-api.md"
 local REFERENCE_UNAVAILABLE = "(unavailable; full reference inlined below)"
-local shorten_path = require("maki.shorten_path")
-local ToolView = require("maki.tool_view")
+local shorten_path = require("llamaki.shorten_path")
+local ToolView = require("llamaki.tool_view")
 local helpers = require("skill_helpers")
 local parse_frontmatter = helpers.parse_frontmatter
 local skill_fields = helpers.skill_fields
@@ -68,7 +68,7 @@ local function find_project_ancestors()
 end
 
 local opts = maki.api.register_options({
-  plugin_dev = { default = true, desc = "Offer the builtin maki-plugin-dev skill for writing maki plugins." },
+  plugin_dev = { default = true, desc = "Offer the builtin llamaki-plugin-dev skill for writing llamaki plugins." },
 })
 
 local ok, builtin, reference = pcall(function()
@@ -99,18 +99,27 @@ local function resolve_builtin_content()
   return content .. "\n---\n\n" .. reference.content
 end
 
+local function add_builtin(skills)
+  if not builtin or not opts.plugin_dev then
+    return
+  end
+  local skill = {
+    name = builtin.name,
+    description = builtin.description,
+    content = builtin.content,
+    location = "builtin:" .. builtin.name,
+    resolve = resolve_builtin_content,
+  }
+  -- One skill, listed once: the old name is only a second way to ask for it.
+  skills[builtin.name] = skill
+  if builtin.alias then
+    skills[builtin.alias] = skill
+  end
+end
+
 local function discover_skills()
   local skills = {}
-
-  if builtin and opts.plugin_dev then
-    skills[builtin.name] = {
-      name = builtin.name,
-      description = builtin.description,
-      content = builtin.content,
-      location = "builtin:" .. builtin.name,
-      resolve = resolve_builtin_content,
-    }
-  end
+  add_builtin(skills)
 
   local config = maki.env.config_dir()
   if config then

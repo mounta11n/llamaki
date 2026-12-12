@@ -1,0 +1,28 @@
+[package]
+name = "llamaki-docgen"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "llamaki-docgen"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { workspace = true }
+llamaki-agent = { workspace = true }
+llamaki-config = { workspace = true }
+llamaki-lua = { workspace = true }
+llamaki-providers = { workspace = true }
+llamaki-ui = { workspace = true }
+regex = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+test-case = { workspace = true }
+
+[lints]
+workspace = true

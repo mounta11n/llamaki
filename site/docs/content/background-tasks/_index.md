@@ -11,7 +11,7 @@ A build, a test run or a subagent can keep the agent waiting for minutes. Press 
 
 ```
 ⠹ bash> Run the tests                                         ctrl+b background
-    Compiling maki-agent v0.9.0
+    Compiling llamaki-agent v0.9.0
     Running unittests src/lib.rs
 
             press Ctrl+B
@@ -31,8 +31,8 @@ A call that can move shows a dim `ctrl+b background` hint in its header. Click t
 Inside tmux or Herdr, `Ctrl+B` is the prefix, so press it twice, or bind the `background` action to another key:
 
 ```lua
-maki.keymap.set("n", "<C-g>", function()
-    maki.ui.action("background")
+llamaki.keymap.set("n", "<C-g>", function()
+    llamaki.ui.action("background")
 end)
 ```
 
@@ -131,7 +131,7 @@ The model can ask for a background run up front with `bash(background = true)` o
 To keep every subagent in the foreground:
 
 ```lua
-maki.setup({
+llamaki.setup({
     plugins = {
         task = { allow_background = false },
     },
@@ -154,7 +154,7 @@ If the move fails, for example with background tasks off, the call runs in the f
 Bash kills a command at its timeout. With `background_on_timeout`, it moves the command to the background instead, including at a `timeout` the model chose:
 
 ```lua
-maki.setup({
+llamaki.setup({
     plugins = {
         bash = { background_on_timeout = true },
     },
@@ -173,7 +173,7 @@ A bash command that moves writes its output to a log in the [state directory](/d
 
 The receipt names the log, and the model reads logs of its own session without a prompt. Only a bounded tail stays in memory. When the tail dropped lines, the final result starts with `[N earlier lines are in the full output log]`.
 
-At 32 MB the log moves to `<id>.log.1`, replacing the previous one, and a fresh `<id>.log` starts. Set the size with [`background_log_bytes`](/docs/configuration/#plugins-bash). Logs are deleted with their session.
+At 32 MB the log moves to `<id>.log.1`, replacing the previous one, and a fresh `<id>.log` starts. Set the size with [`background_log_bytes`](/docs/configuration/#pluginsbash). Logs are deleted with their session.
 
 A bash command inside a moved `batch` opens its log at its first output after the move, as `bash-<time>-<n>.log`, and its result names it.
 
@@ -198,7 +198,7 @@ end
 | `ctx:backgrounded()` | `true` once the call has moved, for example to switch to a bounded buffer. |
 | `ctx:background()` | Move the call from the handler, as `bash(background = true)` does. Answers `true` or `nil, reason`. |
 | `ctx:set_parts(parts)` | List the pieces of the call in `/tasks`. See [Pieces of a call](#pieces-of-a-call). |
-| `ctx:report_part({ tool, name?, task?, output, is_error?, format? })` | After the move, send one piece's result to the model now, worded as if `tool` had moved alone, with `name` as its summary. For a piece that ran as a subagent, set `task` to the id the `on_task` callback of [`maki.agent.call_tool`](/docs/lua-api/#maki-agent-call_tool) got. The result then names that id in place of the call's, so the model can tell which subagent ended. `format = "markdown"` makes the transcript render `output` as markdown, plain text otherwise. The final result is still due, so leave reported pieces out of it. Answers `true`, or `nil, reason` before the move or after the call ended. |
+| `ctx:report_part({ tool, name?, task?, output, is_error?, format? })` | After the move, send one piece's result to the model now, worded as if `tool` had moved alone, with `name` as its summary. For a piece that ran as a subagent, set `task` to the id the `on_task` callback of [`llamaki.agent.call_tool`](/docs/lua-api/#llamaki-agent-call_tool) got. The result then names that id in place of the call's, so the model can tell which subagent ended. `format = "markdown"` makes the transcript render `output` as markdown, plain text otherwise. The final result is still due, so leave reported pieces out of it. Answers `true`, or `nil, reason` before the move or after the call ended. |
 | `ctx:set_deadline(secs, { expire = "background" })` | Move the call at its deadline instead of ending it. |
 
 A move the plugin starts itself, through `ctx:background()` or a deadline, needs the `agent` [plugin permission](/docs/lua-api/#plugin-permissions) and fails inside a subagent.

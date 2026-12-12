@@ -1,5 +1,5 @@
 #!/bin/sh
-# The suite-wide counterpart of `isolated_home` in maki-providers/src/test_support.rs:
+# The suite-wide counterpart of `isolated_home` in llamaki-providers/src/test_support.rs:
 # keep the directories and the base URL suffix in step with it.
 set -eu
 

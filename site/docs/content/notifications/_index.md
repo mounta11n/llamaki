@@ -37,7 +37,7 @@ history.
 Set `ui.notifications` in `~/.config/maki/init.lua`:
 
 ```lua
-maki.setup({
+llamaki.setup({
   ui = {
     notifications = "auto",
   },

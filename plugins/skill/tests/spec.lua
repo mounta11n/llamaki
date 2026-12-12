@@ -105,7 +105,7 @@ end)
 
 case("build_skill_list_single_skill", function()
   local skills = {
-    test = { name = "test-skill", description = "A test skill" },
+    ["test-skill"] = { name = "test-skill", description = "A test skill" },
   }
   local result = build_skill_list(skills)
   assert(result:find("test%-skill"), "should contain skill name")
@@ -115,9 +115,9 @@ end)
 
 case("build_skill_list_sorted_alphabetically", function()
   local skills = {
-    z = { name = "zebra", description = "Z skill" },
-    a = { name = "alpha", description = "A skill" },
-    m = { name = "middle", description = "M skill" },
+    zebra = { name = "zebra", description = "Z skill" },
+    alpha = { name = "alpha", description = "A skill" },
+    middle = { name = "middle", description = "M skill" },
   }
   local result = build_skill_list(skills)
   local alpha_pos = result:find("alpha")
@@ -152,24 +152,33 @@ case("parse_output_rejects_text_that_is_not_a_listing", function()
   eq(parse_output("skill not found: x\n\n<available_skills>\n- a: b\n</available_skills>"), nil)
 end)
 
+case("build_skill_list_lists_an_aliased_skill_once", function()
+  local skill = { name = "llamaki-plugin-dev", description = "writes plugins" }
+  local result = build_skill_list({ ["llamaki-plugin-dev"] = skill, ["maki-plugin-dev"] = skill })
+  local _, count = result:gsub("writes plugins", "")
+  eq(count, 1)
+  assert(result:find("%- llamaki%-plugin%-dev: writes plugins %(also: maki%-plugin%-dev%)"), result)
+end)
+
 -- ── builtin plugin_dev skill ──
 
 case("builtin_plugin_dev_skill_loads", function()
   local builtin = require("plugin_dev")
-  eq(builtin.name, "maki-plugin-dev")
+  eq(builtin.name, "llamaki-plugin-dev")
+  eq(builtin.alias, "maki-plugin-dev")
   assert(#builtin.description > 0, "description should not be empty")
-  assert(builtin.content:find("# Writing maki plugins", 1, true), "content should contain the authoring guide")
+  assert(builtin.content:find("# Writing llamaki plugins", 1, true), "content should contain the authoring guide")
   assert(#builtin.reference_placeholder > 0, "reference_placeholder should not be empty")
   assert(
     builtin.content:find(builtin.reference_placeholder, 1, true),
     "content should contain the reference path placeholder"
   )
-  assert(builtin.content:find("maki.api.register_tool", 1, true), "index should list register_tool")
+  assert(builtin.content:find("llamaki.api.register_tool", 1, true), "index should list register_tool")
 end)
 
 case("builtin_plugin_dev_reference_loads", function()
   local ref = require("plugin_dev_reference")
-  assert(ref.content:find("### `maki.api.register_tool", 1, true), "reference should document register_tool")
+  assert(ref.content:find("### `llamaki.api.register_tool", 1, true), "reference should document register_tool")
   assert(ref.content:find("Shared helper modules", 1, true), "reference should include helper modules")
 end)
 

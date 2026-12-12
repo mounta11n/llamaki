@@ -5,23 +5,24 @@ weight = 23
 group = "Guides"
 +++
 
-# Writing maki plugins
+# Writing llamaki plugins
 
-Maki plugins are plain Lua files (Luau) that run inside maki. A plugin can
+Llamaki plugins are plain Lua files (Luau) that run inside llamaki. A plugin can
 register tools the LLM calls, slash commands, keymaps, prompt hints,
 [LLM providers](/docs/providers/#plugin-providers), and custom UI. Everything
-lives under the global `maki` table. The full API reference is at the end of
-this document.
+lives under the global `llamaki` table, and the same table answers to `maki` so
+older plugins keep working. The full API reference is at the end of this
+document.
 
 ## Where plugin code goes
 
-Plugins live in the maki config dir. There are two of them, same layout:
+Plugins live in the llamaki config dir. There are two of them, same layout:
 
 - `~/.config/maki/` - global, every project
 - `<project>/.maki/` - this project only
 
 ```
-init.lua        the only file maki runs; require()s plugins, calls maki.setup()
+init.lua        the only file llamaki runs; require()s plugins, calls llamaki.setup()
 lua/<name>.lua  plugin modules, loaded by require("<name>")
 plugin.toml     permission grants for every Lua file in the dir
 ```
@@ -29,20 +30,23 @@ plugin.toml     permission grants for every Lua file in the dir
 Nothing under `lua/` loads on its own. A module name is its path under `lua/`
 without the extension: `lua/browser.lua` is `require("browser")`,
 `lua/acme/tools.lua` is `require("acme.tools")`. `require` cannot reach files
-outside that directory.
+outside that directory. The helpers that ship with llamaki live under
+`llamaki.`, and `maki.` answers to the same modules. A bundled
+`llamaki.<name>` wins: your own `lua/llamaki/<name>.lua` loads only when
+llamaki does not ship that name.
 
-A module can call `maki.fs` and the other async APIs at its top level. In a
+A module can call `llamaki.fs` and the other async APIs at its top level. In a
 `require` cycle, the `require` that closes the cycle returns `true` rather than
 the module.
 
 ## Creating a plugin
 
-1. Write the code in `~/.config/maki/lua/<name>.lua`. The `maki` global is
+1. Write the code in `~/.config/maki/lua/<name>.lua`. The `llamaki` global is
    already there, nothing to import. For a project-only plugin use
    `<project>/.maki/` here and in every step below.
 
 ```lua
-maki.api.register_tool({
+llamaki.api.register_tool({
   name = "hello",
   description = "Say hello to a name.",
   parameters = { type = "object", properties = { name = { type = "string" } }, required = { "name" } },
@@ -70,7 +74,7 @@ run = true
 4. Run `/reload`, then read the log as described below, to see that it loaded
    and what it printed.
 
-Leave `maki.api.register_options` to bundled plugins: maki rejects a
+Leave `llamaki.api.register_options` to bundled plugins: Llamaki rejects a
 `plugins.<name>` table for a plugin it does not ship, and startup fails. Keep
 settings in a local table, or export a `setup(opts)` function `init.lua` calls.
 
@@ -79,18 +83,18 @@ settings in a local table, or export a `setup(opts)` function `init.lua` calls.
 Sensitive APIs are gated per plugin file, and a plugin without a
 `plugin.toml` next to it gets nothing. The gates and the file format are
 in [the reference](/docs/lua-api/#plugin-permissions). Set
-`min_maki_version` there when a plugin needs a newer Maki Lua API.
+`min_llamaki_version` there when a plugin needs a newer Llamaki Lua API.
 
 ## Development loop
 
 `/reload` rebuilds plugins and config in place, no restart needed. Until it
 runs, an edited plugin is still the old one.
 
-To debug, add `maki.log.info|warn|error(...)` calls. They write to `maki.log`
-in the dir `maki.env.logs_dir()` returns (Linux: `~/.local/logs/maki/`). The
-log keeps `info` and above. Set `LLAMAKI_LOG=debug` to also keep `llamaki.log.debug`,
-or `LLAMAKI_LOG=maki_lua=trace` to narrow it to one target. When a backtrace comes
-out useless, start maki with `--no-jit`: plugins then run on the interpreter,
+To debug, add `llamaki.log.info|warn|error(...)` calls. They write to the log
+file in the dir `llamaki.env.logs_dir()` returns (Linux: `~/.local/logs/maki/`).
+The log keeps `info` and above. Set `LLAMAKI_LOG=debug` to also keep the debug
+lines, or `LLAMAKI_LOG=llamaki_lua=trace` to narrow it to one target. When a backtrace comes
+out useless, start llamaki with `--no-jit`: plugins then run on the interpreter,
 with full debug info.
 
 ## Conventions
@@ -99,7 +103,7 @@ with full debug info.
 - Tool handlers report failures with `{ llm_output = "error: ...", is_error = true }`, not by raising.
 - The model picks tools by reading `description`, so state precisely what the tool does and when to use it.
 - Give each parameter its own schema field. Models copy a usage line like `` `write path content` `` into a string field.
-- Reusable helpers ship with maki; see "Shared helper modules" in the API reference.
+- Reusable helpers ship with Llamaki; see "Shared helper modules" in the API reference.
 
 ## A complete real example
 
@@ -108,10 +112,10 @@ handling, LLM output truncation, collapsible UI view. It is a bundled plugin,
 so it opens with `register_options`, which your own plugin skips:
 
 ```lua
-local truncate = require("maki.truncate")
-local ToolView = require("maki.tool_view")
-local shorten_path = require("maki.shorten_path")
-local output_limits = require("maki.output_limits")
+local truncate = require("llamaki.truncate")
+local ToolView = require("llamaki.tool_view")
+local shorten_path = require("llamaki.shorten_path")
+local output_limits = require("llamaki.output_limits")
 
 local NO_FILES_FOUND = "No files found"
 
@@ -209,5 +213,5 @@ maki.api.register_tool({
 
 Every module, function, and method is in the [Lua API reference](/docs/lua-api/).
 The agent gets the same document on disk through the builtin
-`maki-plugin-dev` skill, so asking it to write a plugin for you works
+`llamaki-plugin-dev` skill, so asking it to write a plugin for you works
 without pasting any of this.

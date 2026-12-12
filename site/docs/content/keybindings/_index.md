@@ -120,11 +120,11 @@ Child contexts inherit their parent's bindings and add their own.
 
 ## Overriding Keybindings
 
-Rebind a single key from your `init.lua` with [`maki.keymap.set`](/docs/lua-api/#maki-keymap-set). To move a built-in to another key, call its [action](/docs/lua-api/#maki-ui-action). This opens the file picker on `Alt+S`, for terminals that take `Ctrl+S`:
+Rebind a single key from your `init.lua` with [`maki.keymap.set`](/docs/lua-api/#llamaki-keymap-set). To move a built-in to another key, call its [action](/docs/lua-api/#llamaki-ui-action). This opens the file picker on `Alt+S`, for terminals that take `Ctrl+S`:
 
 ```lua
 maki.keymap.set({ "n", "i" }, "<M-s>", function()
-  maki.ui.action("file_picker")
+  llamaki.ui.action("file_picker")
 end)
 ```
 
@@ -155,12 +155,12 @@ At startup, the status bar warns about a plugin or `init.lua` that binds a key i
 
 ### Composing keys
 
-`Tab` switches between plan and build. To make it accept a file completion first while the completion menu is open, bind it in your `init.lua` and try each [action](/docs/lua-api/#maki-ui-action) in turn. `ev.fallback()` hands the key back to Maki when none of them took it:
+`Tab` switches between plan and build. To make it accept a file completion first while the completion menu is open, bind it in your `init.lua` and try each [action](/docs/lua-api/#llamaki-ui-action) in turn. `ev.fallback()` hands the key back to Maki when none of them took it:
 
 ```lua
 maki.keymap.set("i", "<Tab>", function(ev)
-  if maki.ui.action("completion.accept") then return end
-  if maki.ui.action("ghost.accept") then return end
+  if llamaki.ui.action("completion.accept") then return end
+  if llamaki.ui.action("ghost.accept") then return end
   ev.fallback()
 end)
 ```

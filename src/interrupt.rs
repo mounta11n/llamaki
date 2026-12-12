@@ -10,7 +10,7 @@ use std::process;
 use std::sync::{Arc, OnceLock};
 
 use futures::future::select_all;
-use maki_agent::{CancelToken, CancelTrigger};
+use llamaki_agent::{CancelToken, CancelTrigger};
 #[cfg(unix)]
 use tokio::signal::unix::{Signal, SignalKind, signal};
 #[cfg(not(unix))]
@@ -57,7 +57,7 @@ impl Interrupt {
     /// have, and returns when none was caught.
     pub fn exit_if_caught(&self) {
         if let Some(&signal) = self.caught.get() {
-            maki_otel::shutdown(crate::TELEMETRY_SHUTDOWN_TIMEOUT);
+            llamaki_otel::shutdown(crate::TELEMETRY_SHUTDOWN_TIMEOUT);
             process::exit(exit_code(signal));
         }
     }
