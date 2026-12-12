@@ -105,7 +105,7 @@ async fn fallback_model(provider_config: &ProviderConfig) -> Result<Model> {
             ""
         };
         eyre!(
-            "no provider available - set an API key (e.g. ANTHROPIC_API_KEY), run `llamaki auth login`, or use -m to specify a model{policy_note}\n\nSee https://maki.sh/docs/providers/ for setup instructions"
+            "no provider available - set an API key (e.g. ANTHROPIC_API_KEY), run `llamaki auth login`, or use -m to specify a model{policy_note}\n\nSee https://llamaki.1o.si/docs/providers/ for setup instructions"
         )
     })
 }

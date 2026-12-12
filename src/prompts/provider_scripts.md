@@ -11,7 +11,7 @@ Scripts to port:
 ## Before you write anything
 
 - If you are llamaki, load the `llamaki-plugin-dev` skill.
-  Otherwise read https://maki.sh/docs/providers/#plugin-providers and https://maki.sh/docs/lua-api/#llamaki-provider-register.
+  Otherwise read https://llamaki.1o.si/docs/providers/#plugin-providers and https://llamaki.1o.si/docs/lua-api/#llamaki-provider-register.
   They define the API. Do not guess field names: an unknown key fails registration.
 {old_maki}- Read each script's source.
   You may run `<script> info` and `<script> models` to see the JSON they print.

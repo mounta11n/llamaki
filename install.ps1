@@ -59,14 +59,43 @@ function Get-LatestTag {
     return $tag
 }
 
+# `sha256sum *` writes one `<64 hex><optional space or *><name>` line per asset, so
+# parse the columns instead of regex-matching a filename that may hold regex chars.
+function Assert-Checksum([string]$ChecksumsPath, [string]$ArchiveName, [string]$ArchivePath) {
+    $hashes = @(foreach ($line in Get-Content -LiteralPath $ChecksumsPath -Encoding UTF8) {
+            $hash, $name = $line.Trim() -split '\s+', 2
+            if (-not $name) { continue }
+            if ($hash -notmatch '^[0-9a-fA-F]{64}$') { continue }
+            if ($name.TrimStart('*') -cne $ArchiveName) { continue }
+            $hash
+        })
+    if ($hashes.Count -eq 0) {
+        Write-Err "no SHA-256 entry for $ArchiveName in sha256sums.txt"
+    }
+    if ($hashes.Count -gt 1) {
+        Write-Err "ambiguous SHA-256 entries for $ArchiveName in sha256sums.txt"
+    }
+
+    $actual = (Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash
+    if ($actual -ne $hashes[0].ToUpperInvariant()) {
+        Write-Err "SHA-256 mismatch for ${ArchiveName}: expected $($hashes[0].ToLowerInvariant()), got $($actual.ToLowerInvariant())"
+    }
+}
+
 function Install-Llamaki([string]$Tag) {
     $target = Get-Target
     if (-not $Tag) {
         $Tag = Get-LatestTag
     }
 
+    if ($Tag -notmatch '^[A-Za-z0-9._+-]+$') {
+        Write-Err "invalid release tag: $Tag"
+    }
+
     $archiveName = "$Binary-$Tag-$target.zip"
+    $checksumsName = "sha256sums.txt"
     $url = "https://github.com/$Repo/releases/download/$Tag/$archiveName"
+    $checksumsUrl = "https://github.com/$Repo/releases/download/$Tag/$checksumsName"
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("llamaki-install-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $tmp | Out-Null
 
@@ -74,6 +103,15 @@ function Install-Llamaki([string]$Tag) {
         $zipPath = Join-Path $tmp $archiveName
         Write-Host "downloading $Binary $Tag for $target..."
         Invoke-WebRequest -Uri $url -OutFile $zipPath -Headers (Get-GitHubHeaders)
+
+        $checksumsPath = Join-Path $tmp $checksumsName
+        Write-Host "verifying $archiveName checksum..."
+        try {
+            Invoke-WebRequest -Uri $checksumsUrl -OutFile $checksumsPath -Headers (Get-GitHubHeaders)
+        } catch {
+            Write-Err "failed to download ${checksumsName}: $_"
+        }
+        Assert-Checksum -ChecksumsPath $checksumsPath -ArchiveName $archiveName -ArchivePath $zipPath
 
         Expand-Archive -Path $zipPath -DestinationPath $tmp -Force
 

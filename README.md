@@ -54,7 +54,7 @@ The whole conversation is re-sent to the model on every turn, so anything that l
 * Skills & MCPs (stdio or HTTP, with OAuth).
 * `/cd` to change dir.
 * `llamaki update` to get the latest release from [this repo](https://github.com/mounta11n/llamaki/releases), `llamaki rollback` if it broke something. Self-update only ever reads releases of `mounta11n/llamaki`, never upstream.
-* The fork still shows the original `maki` name in a few places (log lines, some internals) while the rename finishes.
+* The original `maki` name remains in compatibility aliases and some external provider and telemetry identifiers.
 
 ### Safety
 
@@ -64,7 +64,7 @@ The whole conversation is re-sent to the model on every turn, so anything that l
 
 ### Lua plugins
 
-* Extend with neovim like Lua plugins - [Builtin plugins](./plugins), [upstream community plugins](https://maki.sh/plugins/), [upstream plugin showcase](https://github.com/tontinton/maki/discussions/452), [Lua API reference](./site/docs/content/lua-api/_index.md).
+* Extend with neovim like Lua plugins - [Builtin plugins](./plugins), [community plugins](https://llamaki.1o.si/plugins/), [upstream plugin showcase](https://github.com/tontinton/maki/discussions/452), [Lua API reference](./site/docs/content/lua-api/_index.md).
 * Every builtin tool (`read`, `bash`, `edit`, even `batch`) is itself a Lua plugin, so anything the agent does out of the box your plugin can do too. Tools, slash commands, keymaps, UI, providers.
 * The API table answers to both `llamaki` and `maki`, so existing configs and plugins run unchanged. `require("maki.*")` modules keep their path.
 * Install packages from git with `llamaki.pack.add`. They get locked to a commit in `pack-lock.json`, so you can commit it with your dotfiles. See [Lua Packages](./site/docs/content/packages/_index.md).

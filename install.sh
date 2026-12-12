@@ -34,6 +34,65 @@ latest_tag() {
         | head -n 1
 }
 
+# Sets $checksum to the sha256 that a "sha256sum name" file $1 lists for $2.
+# The name is matched literally, never as a glob, and only the marker forms
+# sha256sum writes are accepted. Returns 1 with $checksum holding the message.
+read_sha256() {
+    sums="$1"
+    name="$2"
+    checksum=""
+    while IFS= read -r line || [ -n "${line}" ]; do
+        line="${line%"$(printf '\r')"}"
+        hash="${line%%[[:space:]]*}"
+        rest="${line#"${hash}"}"
+        rest="${rest#"${rest%%[![:space:]]*}"}"
+        case "${rest}" in
+            "*${name}"|"${name}") ;;
+            *) continue ;;
+        esac
+        [ -n "${checksum}" ] && { checksum="checksum file ${sums} lists ${name} more than once"; return 1; }
+        checksum="${hash}"
+    done < "${sums}"
+    [ -n "${checksum}" ] || { checksum="checksum file ${sums} has no entry for ${name}"; return 1; }
+    case "${checksum}" in
+        *[!0-9a-fA-F]*)
+            checksum="checksum file ${sums} has an invalid hash for ${name}: ${checksum}"
+            return 1
+            ;;
+    esac
+    [ "${#checksum}" -eq 64 ] || { checksum="checksum file ${sums} has an invalid hash for ${name}: ${checksum}"; return 1; }
+    checksum="$(printf '%s\n' "${checksum}" | tr 'A-F' 'a-f')"
+}
+
+# Prints the sha256 of file $1 with whatever tool the platform ships.
+file_sha256() {
+    if command -v sha256sum > /dev/null 2>&1; then
+        file_digest=$(sha256sum < "$1") || return 1
+    elif command -v shasum > /dev/null 2>&1; then
+        file_digest=$(shasum -a 256 < "$1") || return 1
+    elif command -v openssl > /dev/null 2>&1; then
+        file_digest=$(openssl dgst -sha256 < "$1") || return 1
+    elif command -v sha256 > /dev/null 2>&1; then
+        file_digest=$(sha256 -q "$1") || return 1
+    else
+        echo "need 'sha256sum', 'shasum', 'openssl' or 'sha256' to verify $1"
+        return 1
+    fi
+    printf '%s\n' "${file_digest}" | tr 'A-F' 'a-f' | sed 's/.*=[[:space:]]*//; s/^[[:space:]]*//; s/[[:space:]].*$//'
+}
+
+verify_archive() {
+    verify_path="$1"
+    verify_sums="$2"
+    verify_name="$3"
+    read_sha256 "${verify_sums}" "${verify_name}" || err "${checksum}"
+    verify_expected="${checksum}"
+    verify_actual="$(file_sha256 "${verify_path}")" || err "${verify_actual}"
+    [ "${verify_actual}" = "${verify_expected}" ] \
+        || err "sha256 mismatch for ${verify_name}: expected ${verify_expected}, got ${verify_actual}"
+    echo "verified ${verify_name} (sha256)"
+}
+
 default_install_dir() {
     if is_windows; then
         if [ -n "${LOCALAPPDATA:-}" ]; then
@@ -130,17 +189,24 @@ main() {
 
     tag="${1:-$(latest_tag)}"
     [ -n "${tag}" ] || err "failed to determine latest release tag"
+    case "${tag}" in
+        *[!A-Za-z0-9._+-]*) err "invalid release tag: ${tag}" ;;
+    esac
 
-    url="https://github.com/${REPO}/releases/download/${tag}/${BINARY}-${tag}-${target}.${archive_ext}"
+    archive="${BINARY}-${tag}-${target}.${archive_ext}"
+    base_url="https://github.com/${REPO}/releases/download/${tag}"
     tmp="$(mktemp -d)"
     trap 'rm -rf "${tmp}"' EXIT
 
     echo "downloading ${BINARY} ${tag} for ${target}..."
+    github_curl "${base_url}/${archive}" -o "${tmp}/${archive}"
+    github_curl "${base_url}/sha256sums.txt" -o "${tmp}/sha256sums.txt"
+    verify_archive "${tmp}/${archive}" "${tmp}/sha256sums.txt" "${archive}"
+
     if [ "${archive_ext}" = "zip" ]; then
-        github_curl "${url}" -o "${tmp}/${BINARY}.zip"
-        unzip -qo "${tmp}/${BINARY}.zip" -d "${tmp}"
+        unzip -qo "${tmp}/${archive}" -d "${tmp}"
     else
-        github_curl "${url}" | tar xz -C "${tmp}"
+        tar xzf "${tmp}/${archive}" -C "${tmp}"
     fi
 
     [ -f "${tmp}/${bin_name}" ] || err "archive did not contain ${bin_name}"

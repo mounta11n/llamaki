@@ -17,7 +17,7 @@ Read `UPSTREAM.md` before touching versioning, self-update or upstream remotes. 
 - Own version line, started at `0.1.0`; upstream's 0.7.x means nothing here. Fork point and sync state live in `UPSTREAM.md`.
 - Self-update and the startup version check talk to **mounta11n/llamaki** releases only, and the installer comes from this repo (`custom` branch), never from maki.sh. The binary is `llamaki`, and so are the crates.
 - Upstream is tracked selectively: cherry-pick provider/security/agent fixes with `-x`, skip UI changes, record the last reviewed SHA in `UPSTREAM.md`.
-- Release = bump `workspace.package.version`, refresh `Cargo.lock`, tag `vX.Y.Z` on `custom`, push. The workflow rejects tags that mismatch the Cargo version. Plain numeric tags only, the update check cannot parse prereleases.
+- Release = bump `workspace.package.version`, refresh `Cargo.lock`, tag `vX.Y.Z` on `custom`, push. The workflow rejects tags that mismatch the Cargo version. Normal releases use plain numeric tags; the update check follows SemVer precedence for prereleases and ignores build metadata, with no automatic prerelease channel.
 
 ## Identity invariants after the rename
 
@@ -117,7 +117,7 @@ Step 3 of the rename. `llamaki` is the spelling to write; `maki` is a working al
 - **Skill**: builtin `llamaki-plugin-dev`, with `maki-plugin-dev` as an alias on the same skill (`skills[name] = skill` for both keys). The tool listing shows one line; the extra name rides in `(also: …)`.
 - **Docgen**: `plugins/llamaki.d.luau` (`declare llamaki`) and `plugins/maki.d.luau` (`declare maki`) are both generated from the one `api_docs()`, which stays stored under the `maki.` names; `ModuleDoc::renamed` / `primary_id` in `docs_render.rs` render the primary spelling and its `#llamaki-…` ids. Both files are registered in `plugins/.config.luau`, so type checking accepts either. `gen-docs-check` fails on a link to an anchor the Lua API page does not carry.
 - **Lint**: `dropped_maki_error` keeps its id (user configs name it) and matches both roots (`ROOTS` in `plugins/lint/dropped_maki_error/init.luau`); `fallible.luau` carries the paths under both. The permission scanner in `loader.rs` resolves a required module by either namespace.
-- **Still maki on purpose**: `banner.png`, the static website (gallery, `maki.sh`), the `maki.*` OTel names and provider identifiers above.
+- **Still maki on purpose**: `banner.png`, the `maki.*` OTel names and provider identifiers above. The standalone website uses `https://llamaki.1o.si/` and identifies llamaki as a standalone fork. GitHub Pages uses a manual-only workflow until DNS and the initial deployment are approved.
 
 ## Fork differences (vs upstream `main`)
 

@@ -50,9 +50,11 @@ git push origin custom vX.Y.Z
 ```
 
 The release workflow refuses tags that do not match the Cargo version, builds
-musl/macOS/Windows/BSD assets and publishes `sha256sums.txt`. Version tags are
-plain `X.Y.Z`: the update check parses three numeric components only, so
-prerelease tags like `0.2.0-rc1` are ignored (parser fix is on the roadmap).
+musl/macOS/Windows/BSD assets and publishes `sha256sums.txt`. Both installers
+verify the downloaded archive against that file before unpacking. Normal release
+tags stay plain `X.Y.Z`. The update check uses SemVer precedence, including
+prereleases and ignoring build metadata. `/releases/latest` remains the stable
+channel; there is no automatic prerelease channel.
 
 Two fork gotchas, both handled once:
 
@@ -93,6 +95,14 @@ Two fork gotchas, both handled once:
      page link to them. The lint rule `dropped_maki_error` keeps its id and
      recognizes both `maki.*` and `llamaki.*`. `gen-docs-check` also fails on a
      link to an anchor the Lua API page does not carry.
-   - Deliberately still maki: `banner.png` and the static website
-     (`site/index.html`, plugin gallery, `maki.sh`).
-4. Polish: verify `sha256sums.txt` in the installers, prerelease parsing.
+   - Deliberately still maki: `banner.png`. The standalone website uses
+     `https://llamaki.1o.si/` and identifies llamaki as a standalone fork.
+4. Done: installers verify `sha256sums.txt` before unpacking; update comparison
+   uses SemVer for prereleases and ignores build metadata.
+
+## Static website
+
+The landing page, Zola docs and plugin gallery use `https://llamaki.1o.si/`.
+`site/build.sh` assembles them and the custom-domain `CNAME` into `site/_build/`.
+GitHub Pages is configured for Actions with that custom domain. The Pages workflow
+is manual-only until the owner approves DNS and the initial deployment.

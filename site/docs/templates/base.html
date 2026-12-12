@@ -345,6 +345,22 @@
     li { margin-bottom: 0.35rem; }
     li::marker { color: var(--ink-3); }
 
+    /* ── fork footer, quiet, under the content only ── */
+    .docs-foot {
+      margin-left: var(--sidebar-w);
+      padding: 1.1rem clamp(2rem, 5vw, 3.5rem) 2.5rem;
+      border-top: 1px solid var(--rule);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--ink-3);
+    }
+    @media (min-width: 1400px) {
+      body.has-toc .docs-foot { margin-right: var(--toc-w); }
+    }
+    @media (max-width: 768px) {
+      .docs-foot { margin-left: 0; padding: 1rem 1.25rem 2rem; }
+    }
+
     a {
       color: var(--accent);
       text-decoration: underline;
@@ -673,6 +689,10 @@
 
   {% block toc %}{% endblock %}
 </div>
+
+<footer class="docs-foot">
+  Llamaki is a standalone fork of <a href="https://github.com/tontinton/maki" target="_blank" rel="noopener">maki</a>. Source at <a href="https://github.com/mounta11n/llamaki" target="_blank" rel="noopener">mounta11n/llamaki</a>.
+</footer>
 
 <div class="search-modal" id="search-modal" hidden>
   <div class="search-backdrop" id="search-backdrop"></div>

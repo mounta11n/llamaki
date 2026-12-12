@@ -29,7 +29,7 @@ use crate::cli::{PromptArgs, PromptVariant};
 use crate::provider_scripts;
 
 const PROTOCOL_CHOICES: &str = "openai, openai-responses, anthropic or google";
-const PROVIDERS_TOML_DOCS: &str = "https://maki.sh/docs/providers/";
+const PROVIDERS_TOML_DOCS: &str = "https://llamaki.1o.si/docs/providers/";
 const CONFIGURED: &str = "\x1b[32m✓\x1b[0m";
 const FROM_ENV: &str = "\x1b[33m~\x1b[0m";
 const UNCONFIGURED: &str = " ";

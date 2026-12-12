@@ -41,7 +41,7 @@ jobs:
               - "!.github/workflows/{claude-review,claude-triage,nix,python,release}.yml"
             deps:
               - "Cargo.toml"
-              - "maki-*/Cargo.toml"
+              - "llamaki-*/Cargo.toml"
               - "Cargo.lock"
               - "deny.toml"
               - ".github/workflows/rust.yml"

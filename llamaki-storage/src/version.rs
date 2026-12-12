@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use reqwest::redirect::Policy;
 use reqwest::{Client, ClientBuilder, RequestBuilder};
+use semver::Version;
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const RELEASES_URL: &str = "https://api.github.com/repos/mounta11n/llamaki/releases/latest";
@@ -34,16 +35,13 @@ const fn is_disable_flag(value: Option<&str>) -> bool {
     }
 }
 
+/// Unparseable versions on either side are never newer. Build metadata does not
+/// affect precedence, so `Ord` (which totals it) is not used here.
 pub fn is_newer(latest: &str, current: &str) -> bool {
-    let parse = |s: &str| -> Option<(u32, u32, u32)> {
-        let mut it = s.split('.');
-        Some((
-            it.next()?.parse().ok()?,
-            it.next()?.parse().ok()?,
-            it.next()?.parse().ok()?,
-        ))
-    };
-    matches!((parse(latest), parse(current)), (Some(l), Some(c)) if l > c)
+    matches!(
+        (Version::parse(latest), Version::parse(current)),
+        (Ok(l), Ok(c)) if l.cmp_precedence(&c).is_gt()
+    )
 }
 
 /// Redirects stay off.
@@ -94,7 +92,15 @@ mod tests {
     #[test_case("0.1.0", "0.1.0", false ; "equal")]
     #[test_case("0.0.9", "0.1.0", false ; "older")]
     #[test_case("abc",   "0.1.0", false ; "garbage_latest")]
-    #[test_case("1.0.0-rc1", "0.9.0", false ; "prerelease_ignored")]
+    #[test_case("0.1",   "0.1.0", false ; "truncated_latest")]
+    #[test_case("0.2.0", "abc",   false ; "garbage_current")]
+    #[test_case("1.0.0-rc.1", "0.9.0", true ; "prerelease_newer_than_older_stable")]
+    #[test_case("1.0.0-rc.2", "1.0.0-rc.1", true ; "rc_two_beats_rc_one")]
+    #[test_case("1.0.0", "1.0.0-rc.1", true ; "final_beats_own_prerelease")]
+    #[test_case("1.0.0-rc.1", "1.0.0", false ; "stable_kept_over_prerelease")]
+    #[test_case("1.0.0", "1.0.0-beta.2", true ; "current_prerelease_gets_final")]
+    #[test_case("1.0.0+build.7", "1.0.0+build.2", false ; "build_metadata_ignored_same_version")]
+    #[test_case("1.0.1+build.1", "1.0.0+build.9", true ; "build_metadata_ignored_for_order")]
     fn is_newer_cases(latest: &str, current: &str, expected: bool) {
         assert_eq!(is_newer(latest, current), expected);
     }

@@ -32,7 +32,8 @@ const STRING_CONTENT_KIND: &str = "string_content";
 pub const KEY_WARNING: &str = "key spelling";
 pub(crate) const MODE_WARNING: &str = "keymap mode";
 const NORMAL_ONLY_HINT: &str = "in \"n\" only, so it does not fire while you type";
-pub(crate) const UPGRADE_DOCS: &str = "https://maki.sh/docs/keybindings/#upgrading-old-keymaps";
+pub(crate) const UPGRADE_DOCS: &str =
+    "https://llamaki.1o.si/docs/keybindings/#upgrading-old-keymaps";
 pub(crate) const MISSPELLED_HINT: &str = "is not a key; did you mean";
 pub(crate) const MORE_IN_LOG: &str = "more in the log";
 

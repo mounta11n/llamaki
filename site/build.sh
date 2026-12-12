@@ -1,7 +1,6 @@
 #!/bin/sh
 set -e
 
-# Cloudflare Pages build script
 # Assembles the static landing page + Zola docs into a single output dir.
 
 ZOLA_VERSION="${ZOLA_VERSION:-0.22.1}"
@@ -22,6 +21,7 @@ mkdir -p "$OUT"
 # 1. Copy static landing page files
 cp index.html "$OUT/"
 cp _headers "$OUT/"
+cp CNAME "$OUT/"
 cp asciinema-player.css "$OUT/"
 cp asciinema-player.min.js "$OUT/"
 cp demo.cast "$OUT/"
@@ -47,7 +47,7 @@ cd ..
 node docs-highlight.mjs "$OUT/docs"
 
 # 3. Markdown mirrors + llms.txt / llms-full.txt for LLM consumption
-BASE_URL="https://maki.sh"
+BASE_URL="https://llamaki.1o.si"
 
 body() {
   awk '/^\+\+\+$/{c++; next} c>=2' "$1"
@@ -73,7 +73,7 @@ body docs/content/_index.md > "$OUT/docs/index.md"
 summary=$(first_paragraph docs/content/_index.md)
 
 {
-  echo "# Maki"
+  echo "# Llamaki"
   echo
   echo "> $summary"
   echo
@@ -81,7 +81,7 @@ summary=$(first_paragraph docs/content/_index.md)
   echo
   echo "## Docs"
   echo
-  echo "- [Maki Docs]($BASE_URL/docs/index.md): overview and map of the documentation"
+  echo "- [Llamaki Docs]($BASE_URL/docs/index.md): overview and map of the documentation"
   for f in $pages; do
     slug=$(basename "$(dirname "$f")")
     title=$(sed -n 's/^title = "\(.*\)"$/\1/p' "$f")
@@ -107,8 +107,10 @@ for f in $pages; do
   slug=$(basename "$(dirname "$f")")
   t=$(awk -v c="$(wc -c < "$OUT/docs/$slug/index.md")" \
     'BEGIN { t = c / 4; if (t >= 1000) printf "%.1fk", t / 1000; else printf "%d", int(t) }')
-  sed -i "s|<span class=\"page-tokens\"[^>]*></span>|<span class=\"page-tokens\" title=\"Estimated tokens if you paste this page into an LLM\">~$t tokens</span>|" \
-    "$OUT/docs/$slug/index.html"
+  page="$OUT/docs/$slug/index.html"
+  sed "s|<span class=\"page-tokens\"[^>]*></span>|<span class=\"page-tokens\" title=\"Estimated tokens if you paste this page into an LLM\">~$t tokens</span>|" \
+    "$page" > "$page.tmp"
+  mv "$page.tmp" "$page"
 done
 
 # 4. Search index (lazy-loaded by the docs search modal)

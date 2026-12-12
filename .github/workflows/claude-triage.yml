@@ -70,7 +70,7 @@ jobs:
             - A maintainer decision is needed (see below).
 
             Links:
-            - Docs: `site/docs/content/<page>/_index.md` is `https://maki.sh/docs/<page>/`, headings as `#anchor`.
+            - Docs: `site/docs/content/<page>/_index.md` is `https://llamaki.1o.si/docs/<page>/`, headings as `#anchor`.
             - Code: `https://github.com/$REPO/blob/$SHA/<path>#L<line>`.
             - Commits and issues: `#123` or the short SHA, GitHub links them.
             - Nothing else: a comment with any other link, or a mention of anyone but @tontinton and the issue author, is dropped.
@@ -153,7 +153,7 @@ jobs:
           comment=$(jq -r .comment <<<"$result")
           blocked=$(jq -r --arg repo "$GITHUB_REPOSITORY" --arg owner "$GITHUB_REPOSITORY_OWNER" --arg author "$author" '
             .comment | gsub("```[\\s\\S]*?```"; "") | gsub("`[^`]*`"; "")
-            | (scan("https?://[^\\s)\\]>\"]+") | select(startswith("https://maki.sh/") or startswith("https://github.com/\($repo)/") | not)),
+            | (scan("https?://[^\\s)\\]>\"]+") | select(startswith("https://llamaki.1o.si/") or startswith("https://github.com/\($repo)/") | not)),
               (scan("(?<![\\w/])@[\\w-]+") | select(. != "@\($owner)" and . != "@\($author)"))' <<<"$result")
           if [ -n "$blocked" ]; then
             echo "::warning::Comment not posted, it links or mentions outside the allowlist: $(paste -sd ' ' <<<"$blocked")"

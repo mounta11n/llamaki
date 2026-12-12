@@ -1,4 +1,4 @@
-base_url = "/docs"
+base_url = "https://llamaki.1o.si/docs"
 title = "Llamaki Docs"
 compile_sass = true
 build_search_index = false
