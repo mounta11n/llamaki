@@ -75,8 +75,8 @@ Two fork gotchas, both handled once:
 
 - The fork inherited all 83 upstream tags (`v0.1.0`…`v0.7.4`), which would
   collide with our own version line. They were deleted on origin and locally;
-  upstream keeps its own. Fetch upstream with `--no-tags` so they do not come
-  back into our tag namespace.
+  upstream keeps its own. Run `git config remote.upstream.tagOpt --no-tags` once
+  and keep `--no-tags` on manual fetches so they do not come back.
 - GitHub forks run no Actions until the owner clicks **"I understand my
   workflows, go ahead and enable them"** once in the Actions tab
   (https://github.com/mounta11n/llamaki/actions). There is no API for that

@@ -3551,7 +3551,7 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "llamaki"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "color-eyre",
@@ -3581,7 +3581,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-acp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "agent-client-protocol-schema",
  "color-eyre",
@@ -3603,7 +3603,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-agent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -3647,7 +3647,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-config"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "dotenvy",
@@ -3668,7 +3668,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-config-macro"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3677,7 +3677,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-docgen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "llamaki-agent",
  "llamaki-config",
@@ -3692,7 +3692,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-highlight"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "serde_json",
@@ -3705,7 +3705,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-interpreter"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "getrandom 0.4.3",
  "monty",
@@ -3719,7 +3719,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-lua"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "base64 0.23.1",
@@ -3803,7 +3803,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-lua-macro"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3812,7 +3812,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-markdown"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fastrand",
  "llamaki-highlight",
@@ -3824,7 +3824,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-otel"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "http",
  "llamaki-config",
@@ -3842,7 +3842,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-pack"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "llamaki-storage",
  "serde",
@@ -3856,7 +3856,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-providers"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arc-swap",
  "aws-config",
@@ -3899,7 +3899,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-storage"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bs58",
  "etcetera",
@@ -3920,7 +3920,7 @@ dependencies = [
 
 [[package]]
 name = "llamaki-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "arc-swap",
