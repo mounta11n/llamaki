@@ -33,7 +33,22 @@ git log --oneline <last-sync-sha>..upstream/main
 - Record the last reviewed upstream SHA here after each sync, and note skipped
   commits that are worth a second look.
 
-Last reviewed upstream SHA: `86dcaac7fbe8503999213bd15a8d4d68594c85c9` (fork point).
+Last reviewed upstream SHA: `ebe6ca2fa307a4a1cedac18908b01fefba70f20b`.
+
+Skipped for a second look:
+
+- `065a7532` (MCP image results): needs a serde/API-compatible fork design.
+- `092ad4c8` (monty 1.7 and `WriteBytesAt`): take with the next deliberate monty bump.
+- `7c625b5a` (provider-wide usage accounting): check the session-format invariant first.
+- `37b9eaf8` (Go declaration names): currently entangled in the large index query refactor.
+- `fs-state-guard` (closed, unmerged WIP): design reference only for protecting
+  auth/state dirs; port deliberately for both llamaki/maki paths, never wholesale.
+- Bedrock: #1397's AWS SDK auth was reverted by #1476. Do not resurrect
+  `bedrock-sdk-auth` without a new upstream decision.
+
+Open PRs deliberately deferred to separate batches: #1871 (persistent code
+execution), #1853 (worktree trust), #1860 (list sizes), #1599 (pulldown-cmark),
+and #1566 (Codex import).
 
 ## Releases
 
