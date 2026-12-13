@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::error::Error;
 use std::fs;
@@ -13,19 +12,17 @@ use std::time::{Duration, Instant};
 
 use llamaki_providers::headers::parse_headers;
 use llamaki_providers::http::error_chain;
-use llamaki_providers::{
-    IMAGE_PLACEHOLDER, ImageMediaType, ImageSource, strip_provider_keys, with_system_trust,
-};
+use llamaki_providers::{strip_provider_keys, with_system_trust};
 use llamaki_storage::{StateDir, blocking};
 use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderName, HeaderValue};
 use reqwest::redirect::{Action, Attempt, Policy};
 use reqwest::{Certificate, Client, ClientBuilder, Error as ReqwestError, StatusCode};
 use rmcp::model::{
-    AudioContent, CallToolRequestParams, ClientCapabilities, ClientConfig, ClientRequest,
-    ConstString, ContentBlock, ErrorCode, ErrorData, GetPromptRequestParams, ImageContent,
-    Implementation, InitializeResult, InitializeResultMethod, ListPromptsRequest,
-    ListPromptsRequestMethod, ListToolsRequest, ListToolsRequestMethod, PaginatedRequestParams,
-    Prompt, ProtocolVersion, ResourceContents, Role, ServerResult, Tool,
+    CallToolRequestParams, ClientCapabilities, ClientConfig, ClientRequest, ConstString,
+    ContentBlock, ErrorCode, ErrorData, GetPromptRequestParams, Implementation, InitializeResult,
+    InitializeResultMethod, ListPromptsRequest, ListPromptsRequestMethod, ListToolsRequest,
+    ListToolsRequestMethod, PaginatedRequestParams, Prompt, ProtocolVersion, ResourceContents,
+    Role, ServerResult, Tool,
 };
 use rmcp::service::{ClientInitializeError, Peer, RunningService};
 use rmcp::transport::common::http_header::{HEADER_LAST_EVENT_ID, HEADER_SESSION_ID};
@@ -52,10 +49,6 @@ use crate::ChildGuard;
 
 pub(super) const CLIENT_NAME: &str = "llamaki";
 const TOOL_ERROR_CODE: i64 = -1;
-const UNSUPPORTED_BLOCK: &str = "[unsupported content omitted]";
-/// A block the reply carries in another form or not at all, which its text
-/// skips instead of leaving a blank line.
-const BLANK_BLOCK: &str = "";
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -238,12 +231,12 @@ impl McpTransport for Connection {
                 params = params.with_arguments(arguments.clone());
             }
             let result = self.request(self.peer.call_tool(params)).await?;
-            let reply = ToolReply::from(result.content).or_structured(result.structured_content);
+            let text = text_or_structured(&result.content, result.structured_content);
             if result.is_error == Some(true) {
                 return Err(McpError::RpcError {
                     server: self.name.to_string(),
                     code: TOOL_ERROR_CODE,
-                    message: reply.text,
+                    message: text,
                 });
             }
             info!(
@@ -252,7 +245,7 @@ impl McpTransport for Connection {
                 duration_ms = start.elapsed().as_millis() as u64,
                 "MCP tools/call response"
             );
-            Ok(reply.text)
+            Ok(text)
         })
     }
 
@@ -567,64 +560,29 @@ fn reparse<T: DeserializeOwned>(
         })
 }
 
-/// A tool call's content blocks in the two forms a model takes. `text` has a
-/// line for every block, an [`IMAGE_PLACEHOLDER`] where one became an image,
-/// and skips a blob that holds no text.
-#[derive(Debug, Default)]
-pub struct ToolReply {
-    pub text: String,
-    pub images: Vec<ImageSource>,
+fn joined_text(content: &[ContentBlock]) -> String {
+    content
+        .iter()
+        .filter_map(|block| match block {
+            ContentBlock::Text(content) => Some(content.text.as_str()),
+            ContentBlock::Resource(embedded) => match &embedded.resource {
+                ResourceContents::TextResourceContents { text, .. } => Some(text.as_str()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
-impl ToolReply {
-    /// Some servers answer only in `structuredContent` and leave the text
-    /// block empty, like github's `request_copilot_review`.
-    fn or_structured(mut self, structured: Option<Value>) -> Self {
-        if self.text.trim().is_empty()
-            && let Some(structured) = structured
-        {
-            self.text = structured.to_string();
-        }
-        self
-    }
-}
-
-impl From<Vec<ContentBlock>> for ToolReply {
-    fn from(content: Vec<ContentBlock>) -> Self {
-        let mut images = Vec::new();
-        let mut binary = |mime_type: &str, data: String| -> Cow<'static, str> {
-            ImageMediaType::from_mime(mime_type).map_or_else(
-                || format!("[{mime_type} omitted]").into(),
-                |media_type| {
-                    images.push(ImageSource::new(media_type, data.into()));
-                    IMAGE_PLACEHOLDER.into()
-                },
-            )
-        };
-        let text = content
-            .into_iter()
-            .map(|block| -> Cow<'static, str> {
-                match block {
-                    ContentBlock::Text(content) => content.text.into(),
-                    ContentBlock::Image(ImageContent {
-                        data, mime_type, ..
-                    })
-                    | ContentBlock::Audio(AudioContent {
-                        data, mime_type, ..
-                    }) => binary(&mime_type, data),
-                    ContentBlock::Resource(content) => match content.resource {
-                        ResourceContents::TextResourceContents { text, .. } => text.into(),
-                        ResourceContents::BlobResourceContents { .. } => BLANK_BLOCK.into(),
-                        _ => UNSUPPORTED_BLOCK.into(),
-                    },
-                    _ => UNSUPPORTED_BLOCK.into(),
-                }
-            })
-            .filter(|block| *block != BLANK_BLOCK)
-            .flat_map(|block| block.split('\n').map(str::to_owned).collect::<Vec<_>>())
-            .collect::<Vec<_>>()
-            .join("\n");
-        Self { text, images }
+/// Some servers answer only in `structuredContent` and leave the text block
+/// empty, like GitHub's `request_copilot_review`.
+fn text_or_structured(content: &[ContentBlock], structured: Option<Value>) -> String {
+    let text = joined_text(content);
+    if text.trim().is_empty() {
+        structured.map_or(text, |value| value.to_string())
+    } else {
+        text
     }
 }
 
@@ -741,7 +699,6 @@ mod tests {
     const SESSION_ID: &str = "session-1";
     const TOOL_TEXT: &str = "hi";
     const STRUCTURED_TEXT: &str = r#"{"status":"requested"}"#;
-    const IMAGE_DATA: &str = "aGVsbG8=";
     const RESOURCE_TEXT: &str = "fn main() {}";
     const FIRST_TOOL: &str = "first";
     const LAST_TOOL: &str = "last";
@@ -979,20 +936,16 @@ mod tests {
     fn tool_reply_keeps_the_text_of_embedded_resources(block: Value, expected: &[&str]) {
         let content: Vec<ContentBlock> =
             serde_json::from_value(json!([{"type": "text", "text": TOOL_TEXT}, block])).unwrap();
-        let reply = ToolReply::from(content);
-        assert_eq!(reply.text, expected.join("\n"));
-        assert!(reply.images.is_empty());
+        assert_eq!(joined_text(&content), expected.join("\n"));
     }
 
     #[test_case(json!([{"type": "text", "text": ""}]), STRUCTURED_TEXT ; "empty_text_block")]
     #[test_case(json!([]), STRUCTURED_TEXT ; "no_blocks")]
     #[test_case(json!([{"type": "text", "text": TOOL_TEXT}]), TOOL_TEXT ; "text_wins")]
-    #[test_case(json!([{"type": "image", "mimeType": "image/png", "data": IMAGE_DATA}]), IMAGE_PLACEHOLDER ; "image_wins")]
     fn tool_reply_falls_back_to_structured_content(content: Value, text: &str) {
         let content: Vec<ContentBlock> = serde_json::from_value(content).unwrap();
         let structured = serde_json::from_str(STRUCTURED_TEXT).unwrap();
-        let reply = ToolReply::from(content).or_structured(Some(structured));
-        assert_eq!(reply.text, text);
+        assert_eq!(text_or_structured(&content, Some(structured)), text);
     }
 
     #[tokio::test]
