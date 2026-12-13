@@ -148,7 +148,10 @@ pub(crate) fn check_rows(rows: &[ModelEntry]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DUPLICATE_PREFIX, NO_PREFIXES, OUTPUT_EXCEEDS_WINDOW, SLUG_MISMATCH, parse};
+    use super::{
+        DUPLICATE_PREFIX, NO_PREFIXES, OUTPUT_EXCEEDS_WINDOW, SLUG_MISMATCH,
+        check_one_default_per_tier, parse,
+    };
     use test_case::test_case;
 
     const SLUG: &str = "synthetic";
@@ -218,5 +221,30 @@ mod tests {
         assert_eq!(entries[0].max_output_tokens, Some(MAX_OUTPUT));
         assert_eq!(fast.input, FAST_INPUT);
         assert_eq!(fast.output, FAST_OUTPUT);
+    }
+
+    #[test]
+    fn a_builtin_table_may_fall_back_within_a_tier() {
+        let rows = parse(
+            SLUG,
+            &format!(
+                "{}{}",
+                table(SLUG, ROW),
+                ROW.replace(r#"["a"]"#, r#"["b"]"#)
+            ),
+        )
+        .expect(ACCEPTED);
+
+        assert!(check_one_default_per_tier(&rows).is_err());
+    }
+
+    #[test]
+    fn a_declared_table_keeps_one_default_per_tier() {
+        let second_tier = ROW
+            .replace(r#"["a"]"#, r#"["b"]"#)
+            .replace(r#""strong""#, r#""weak""#);
+        let rows = parse(SLUG, &format!("{}{}", table(SLUG, ROW), second_tier)).expect(ACCEPTED);
+
+        assert!(check_one_default_per_tier(&rows).is_ok());
     }
 }

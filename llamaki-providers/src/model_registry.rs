@@ -322,6 +322,8 @@ fn tiers_from_discovery(provider: &str) -> bool {
 }
 
 fn static_prefixes(provider: &str, tier: ModelTier) -> impl Iterator<Item = &'static str> {
+    // Row order is fallback order: a table may mark several rows of a tier as
+    // default, tried in turn.
     ProviderRegistry::get(provider)
         .into_iter()
         .flat_map(|spec| spec.models())
