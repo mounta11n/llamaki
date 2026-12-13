@@ -2,27 +2,27 @@
 
 The landing, `/plugins/` and the docs are one site. `docs/DESIGN.md` covers the docs' reading furniture; its banned list is docs-scoped.
 
-- Shared: the colour tokens, the nav bar, both faces (same `/docs/fonts/` URLs, so the cache carries over), dark code panes and their token colours (the docs highlight with `plugins/readme.js`), the theme toggle and its `localStorage.theme` key.
-- This page alone: a dusk sky behind the hero and closing section (moon, stars, clouds), warm paper and plum ink, 8-10px radii, no eyebrow labels.
+- Shared: the colour tokens, the nav bar, the type stacks (the self-hosted mono face uses the same `/docs/fonts/` URL everywhere), dark code panes and their token colours (the docs highlight with `plugins/readme.js`), the theme toggle and its `localStorage.theme` key.
+- This page alone: contour lines and a sun behind the hero, warm paper and ink, burnt-clay accents, 8-10px radii, no eyebrow labels.
 
 ## Type
 
-- Nunito (`--font-body`, self-hosted variable latin woff2, 39KB, preloaded) carries wordmark, tagline, headings, body. Nothing is fetched from Google.
+- Display type (`--font-display`) is Iowan Old Style, Palatino or Georgia for the wordmark and section titles. Body copy and controls use the system sans (`--font-body`). Nothing is fetched from a font service.
 - Mono is the machine voice only: nav breadcrumb, install command, labels, code. Mono body copy is on every AI-slop checklist.
-- The wordmark is plain `maki` in Nunito 800: no caret, no accent block, no dot on the `i`. Metrics are load-bearing (`clamp(2.5rem, 5vw, 3.5rem)`, `-0.03em`, `line-height: 1.05`); 4rem reads heavy with the same face. Mono (squat `m`) and Fraunces were both tried and rejected.
+- The wordmark is plain `llamaki` in the display face at 400: no caret, accent block or logo decoration. Its metrics stay `clamp(2.5rem, 5vw, 3.5rem)`, `-0.035em`, `line-height: 1.05`.
 
 ## Theme
 
 - A stored choice wins, otherwise `prefers-color-scheme`. The inline head script writes `data-theme` before the first paint, so nothing flips after load. The docs run the identical rule on the same key, down to how an unknown value is treated, or moving between them switches theme.
 - `:root` holds the dark tokens with `[data-theme="light"]` overriding, so a JS-less visitor gets dark. `theme-color` is two metas, one per scheme.
 - A system change repaints only when nothing is stored, and must not write to storage. Never set the background from script.
-- `html` carries no background, so the body's `--paper` propagates to the canvas. The canvas is what a transparent scrollbar track shows down the whole page, and what overscroll and a pinched-out viewport show around it. Pinning it to `--sky-1` for the hero painted a lavender gutter beside every paper section, which is most of the page. `overscroll-behavior: none` and `minimum-scale=1` in the viewport meta close the other two exposures; zooming in is untouched.
+- `html` carries no background, so the body's `--paper` propagates to the canvas. The canvas is what a transparent scrollbar track shows down the whole page, and what overscroll and a pinched-out viewport show around it. `overscroll-behavior: none` and `minimum-scale=1` in the viewport meta close the other two exposures; zooming in is untouched.
 
 ## Behaviour
 
-- Keyboard-first like the app: `?` lists keys, `j`/`k` walk sections, `g`/`G` jump, `t` switches theme, `c` copies the install command, typing `doom` finds the DOOM demo. The hero moon is also the theme switch. Below 768px the `?` and its separator are hidden, since there is no keyboard to shortcut with.
+- Keyboard-first like the app: `?` lists keys, `j`/`k` walk sections, `g`/`G` jump, `t` switches theme, `c` copies the install command. The hero sun is also the theme switch. Below 768px the `?` and its separator are hidden, since there is no keyboard to shortcut with.
 - Nothing hijacks text selection. No reading-progress bar: a line filling left to right under a fixed header was reported as a broken scrollbar twice, and the breadcrumb already says where you are.
-- Transitions are ~0.1s for hover and colour, 0.13-0.35s for entrances. Ambient sky motion is exempt (cloud drift 38s/52s, twinkle 6s, caret blink 1.15s); speeding it up reads as frantic.
+- Transitions are ~0.1s for hover and colour, 0.13-0.35s for entrances. The contour lines stay still; only the caret blinks (1.15s). Reduced motion remains respected.
 
 ## Install command
 
@@ -34,13 +34,12 @@ The note under it is only the platform link. The `c` shortcut lives in the keys 
 
 Nothing sits beside the command, so it wraps instead of cropping; the old flex row clipped its own copy button whenever the `nowrap` command outgrew the hero column. The platform link is a question (`on Windows?`), because a bare `Windows` under a macOS command reads as a status rather than an action.
 
-## Demos
+## Terminal demo
 
-- No borders. The dark body is the edge; lift with `--demo-shadow` instead. Light needs two layers (tight contact plus wide ambient) or the shadow vanishes against the pale sky; dark needs one near-black layer.
-- Both share one transport: same `.player-controls` markup and CSS, play/pause icons swap on a `playing` class rather than from script, so the cast player and DOOM video cannot drift apart.
+- No borders. The dark body is the edge; lift with `--demo-shadow` instead. Light needs two layers (tight contact plus wide ambient) or the shadow vanishes against the pale paper; dark needs one near-black layer.
 - The frame's corner radius scales with the cast: `clamp(4px, --cast-font * 0.6, 10px)`. A fixed 10px takes a fixed bite out of each corner, and on a phone, where a terminal row is 8px tall, that bite eats the status bar line.
-- Watch for clipping ancestors. The hero shadow sits on `.tui-scale-wrap`, not the `.tui` inside it, because the wrap is `overflow: hidden`. For the same reason `.doom-demo` must not carry `content-visibility: auto`, whose paint containment crops the shadow flush to the frame.
-- Sized by content, not by the column, and fitted with a font size (`--cast-font`: 18px times the column ratio) rather than `transform: scale()`. Scaled text is rasterized at one size and resampled to another, which is where the terminal picked up a soft edge; at a real font size every glyph is rendered at the size it is shown at. The pre-boot floor (`min-width: 774px`) stays scoped to the hero's own `.tui:not(.booted)`, or it floors the DOOM frame too and pushes it off small screens. The cast is 86x22 and lands at 856px on desktop (`.hero-grid` `max-width: 1280px`, `30% 1fr`, 2.5rem gap, `.hero` padding `clamp(2rem, 4vw, 4rem)`). The `30%` matters below 1280px: a fixed `24rem` keeps the text column wide and starves the demo. DOOM stops at 900px because the game renders into a 200x124 cell grid.
+- Watch for clipping ancestors. The hero shadow sits on `.tui-scale-wrap`, not the `.tui` inside it, because the wrap is `overflow: hidden`.
+- Sized by content, not by the column, and fitted with a font size (`--cast-font`: 18px times the column ratio) rather than `transform: scale()`. Scaled text is rasterized at one size and resampled to another, which is where the terminal picked up a soft edge; at a real font size every glyph is rendered at the size it is shown at. The pre-boot floor (`min-width: 774px`) stays scoped to the hero's own `.tui:not(.booted)` and disappears once the cast mounts. The cast is 86x22 and lands at 856px on desktop (`.hero-grid` `max-width: 1280px`, `30% 1fr`, 2.5rem gap, `.hero` padding `clamp(2rem, 4vw, 4rem)`). The `30%` matters below 1280px: a fixed `24rem` keeps the text column wide and starves the demo.
 
 ## The two item sections
 
@@ -58,16 +57,16 @@ Prose runs in groups of one or two sentences with 0.5rem between them, tighter t
 
 ## Order
 
-The FrontierHarness chart opens the content, right under the hero's 2x claim, as a figure with its caption (source link plus the report zip, hosted as a v0.5.5 release asset to keep 25MB out of git). Then claim and proof: the token items run straight into `index` and `code_execution`, the two sections they link to. `What you get` follows, opening on Lua plugins rather than burying the name in the closing list, since the plugin API is the thing worth showcasing; that item links into the Lua section directly below and stops one sentence short of it. The long tail of features is one closing sentence in the body face, never a run of dim mono chips. Providers close the page, the Lua section above them links down to them, and their heading leads with the plugin story.
+Claim and proof open the content: the token items run straight into `index` and `code_execution`, the two sections they link to. `What you get` follows, opening on Lua plugins rather than burying the name in the closing list, since the plugin API is the thing worth showcasing; that item links into the Lua section directly below and stops one sentence short of it. The long tail of features is one closing sentence in the body face, never a run of dim mono chips. Providers close the page, the Lua section above them links down to them, and their heading leads with the plugin story.
 
 ## Layout
 
 - The content band is 1140px of inner width, centred. `.content` is `max-width: 1332px` with `padding: 0 clamp(1.25rem, 7vw, 6rem)`, so the gutter stays a percentage until the cap takes over near 1330px. A fixed 3rem pad collapsed it to 4% on a 1250px window and the band read flush left. 1140 is a floor, not taste: the `/standup` Lua sample needs 539px and two panes plus the gap need the rest.
 - The hero keeps its own 1280px grid and 856px cast, the one full-bleed element.
 - Both item sections are two columns so the text-only sections still fill the band; one column below 1000px.
-- One text axis: every heading and body block starts on the same left rule. Centring the provider pills, and then the whole providers section, were both tried and rejected. Only figures and their captions are exceptions: the DOOM demo (media that cannot fill its column) and the two `.stat` lines under the panes they describe.
+- One text axis: every heading and body block starts on the same left rule. Centring the provider pills, and then the whole providers section, were both tried and rejected. The two `.stat` lines under the panes they describe are the exception.
 - Provider chips are a wrapping flex row of content-width pills. An `auto-fit, minmax(190px, 1fr)` grid gives every chip the widest one's column, so `xAI` sits in dead space; the ragged last row is what a tag row looks like. No logos: only 9 of the 17 providers have a simple-icons mark, so the small ones, which are the point, would look unfinished.
-- The providers section sells writing your own, since a list of supported names is table stakes. Chips sit left, a provider plugin pane right (`1fr 1.2fr`), stacking at 1220px with the other panes. The bundled Lua providers run last in the row, each with a small accent crescent (Lua is Portuguese for moon, and the hero has one), and a dashed `+ yours` slot closes the row and links to the plugin docs. One sentence under the chips is the legend; the chip `title` says it on hover. The sample's longest line is 59 characters, which is what keeps the narrower 1220px column from scrolling; re-measure if it changes. It must load as written: check it against the Lua API reference, not memory.
+- The providers section sells writing your own, since a list of supported names is table stakes. Chips sit left, a provider plugin pane right (`1fr 1.2fr`), stacking at 1220px with the other panes. The bundled Lua providers run last in the row, each with a small accent crescent (Lua is Portuguese for moon), and a dashed `+ yours` slot closes the row and links to the plugin docs. One sentence under the chips is the legend; the chip `title` says it on hover. The sample's longest line is 59 characters, which is what keeps the narrower 1220px column from scrolling; re-measure if it changes. It must load as written: check it against the Lua API reference, not memory.
 - Hairlines are borders, never a 1px box with a background. A background box rounds its two edges to device pixels independently, so on a fractional-DPR display one nav separator lands 2px wide and its neighbour 1px; a border always rasterizes to exactly one device pixel.
 - Code panes drop to one column at 1220px, not 1000px, so the squeeze never clips a line. Below 768px no font size saves them (the longest line wants 573px in a 334px pane), so there they wrap: `pre-wrap` plus `break-word`. Horizontal scroll inside a pane reads as a crop, and it pushes the pane's own right-aligned label out of view. The two Lua samples stack at 1340px because they need 1098px of band. Scrollbars are thinned globally via `--scroll-thumb`.
 
@@ -75,4 +74,4 @@ The FrontierHarness chart opens the content, right under the hero's 2x claim, as
 
 Serve `site/` (`python3 -m http.server`) and open `/index.html`. Check both themes at 390px and 1600px. Screenshot previews can lie about colour; pixel-sample PNGs.
 
-Fonts live in `docs/static/fonts/` and are referenced as `/docs/fonts/...`, a path Zola only creates when it builds the docs. `site/docs/fonts` is a symlink to `static/fonts` so that URL also resolves when `site/` is served raw. Without it the page silently falls back to system fonts, which looks like the wrong typeface rather than a missing file.
+JetBrains Mono lives in `docs/static/fonts/` and is referenced as `/docs/fonts/...`, a path Zola only creates when it builds the docs. `site/docs/fonts` is a symlink to `static/fonts` so that URL also resolves when `site/` is served raw. Without it the page silently falls back to another monospace face, which looks like the wrong typeface rather than a missing file.

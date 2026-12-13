@@ -11,12 +11,12 @@
 
 ## Type
 
-- Body and h1/h2: Nunito (`--font-body`), 16px, line-height 1.65, `--content-max: 720px`.
+- Body: system sans (`--font-body`), 16px, line-height 1.65, `--content-max: 720px`. Display headings use Iowan Old Style, Palatino or Georgia (`--font-display`).
 - Mono (`--font-mono`, JetBrains Mono) is the machine voice: nav, h3 (mostly API names), labels, `th`, code.
-- h1 Nunito 800 `clamp(2.1rem, 4vw, 2.75rem)`, `-0.03em`, like the plugins title. The paragraph right after it is the lede: 1.1rem, `--ink-2`.
-- h2 Nunito 800 1.55rem with a hairline rule above, like the landing's sections. h3 mono 700 ~1rem, like the landing's item labels. Max 3 levels.
+- h1 uses the display face at 400 and `clamp(2.1rem, 4vw, 2.75rem)`. The paragraph right after it is the lede: 1.1rem, `--ink-2`.
+- h2 uses the display face at 400, 1.55rem, with a hairline rule above, like the landing's sections. h3 mono 700 ~1rem, like the landing's item labels. Max 3 levels.
 - Labels (sidebar groups, toc, eyebrow, pn-dir, th): mono, lowercase, `--ink-3`, no letter-spacing. Uppercase tracked eyebrows are gone with the old system.
-- Both faces are self-hosted in `static/fonts/` and preloaded, so the landing, plugins and docs share one cached copy.
+- JetBrains Mono is self-hosted in `static/fonts/` and preloaded, so the landing, plugins and docs share one cached copy. Display and body faces come from the system.
 
 ## Color
 
@@ -32,7 +32,7 @@ Highlighting is the reader's own: Zola's highlighter is off, and `docs-highlight
 
 | ink | comment | keyword | function/command | type | string | const |
 |---|---|---|---|---|---|---|
-| `#DDE0EA` | `#878DA9` | `#A2B5FA` | `#F7A87D` | `#A9D5E3` | `#ABD695` | `#EDA8C2` |
+| `#F2EFE4` | `#96978E` | `#ACBFDE` | `#F0A27D` | `#D8C7A1` | `#9FCAB4` | `#E4C283` |
 
 To colour a new language, add a grammar to `GRAMMARS` in `readme.js`, so READMEs get it too.
 
@@ -52,7 +52,7 @@ Hover `copy` text button, the same one the plugin reader uses. No title bar, lan
 
 ## Banned
 
-Gradients, glassmorphism, hover lifts, card grids with icons, starfields and covers (the landing and plugins own those), purple/indigo accents, colored eyebrows, mac-dots terminal mockups, emoji, shadows on the nav (border shift only, the modal and mobile drawer are excepted).
+Gradients, glassmorphism, hover lifts, card grids with icons, starfields and covers, purple/indigo accents, colored eyebrows, mac-dots terminal mockups, emoji, shadows on the nav (border shift only, the modal and mobile drawer are excepted). Contour lines belong to the landing, not the reading view.
 
 ## Keys
 
@@ -60,7 +60,7 @@ Gradients, glassmorphism, hover lifts, card grids with icons, starfields and cov
 
 ## Perf
 
-- No external requests. Two preloaded fonts (Nunito 39KB, mono 31KB), shared with the landing and plugins pages. The mono italic loads lazily.
+- No external requests. One preloaded font (mono 31KB), shared with the landing and plugins pages. The mono italic loads lazily.
 - Animations: transform/opacity only, one rAF scroll handler, reduced-motion guard.
 - Lazy `search.json`, hover prefetch, MPA view transitions 140ms.
 - All CSS/JS inline in `base.html`, one request per page.

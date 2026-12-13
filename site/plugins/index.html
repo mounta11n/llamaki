@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
   <title>Plugins | llamaki</title>
   <meta name="description" content="Lua plugins for llamaki, the efficient AI coding agent. Made by the community, listed straight from GitHub, installed with one line in init.lua.">
-  <meta name="theme-color" content="#faf3e3" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161220" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F8F6EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171816" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://llamaki.1o.si/plugins/">
   <meta property="og:title" content="llamaki plugins">
@@ -35,17 +35,8 @@
   <link rel="preconnect" href="https://raw.githubusercontent.com">
   <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
   <link rel="dns-prefetch" href="https://avatars.githubusercontent.com">
-  <link rel="preload" href="/docs/fonts/nunito-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/docs/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    @font-face {
-      font-family: 'Nunito';
-      font-style: normal;
-      font-weight: 400 800;
-      font-display: swap;
-      src: url('/docs/fonts/nunito-latin.woff2') format('woff2');
-      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-    }
     @font-face {
       font-family: 'JetBrains Mono';
       font-style: normal;
@@ -61,82 +52,77 @@
 
     :root {
       color-scheme: dark;
-      --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-display: 'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;
+      --font-body: system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
-      --paper: oklch(19.5% 0.028 295);
-      --soft: oklch(100% 0 0 / 0.06);
-      --ink: oklch(89% 0.02 80);
-      --ink-2: oklch(74% 0.025 75);
-      --ink-3: oklch(60% 0.03 70);
-      --rule: oklch(30% 0.03 295);
-      --accent: oklch(75% 0.12 45);
-      --accent-hover: oklch(82% 0.12 50);
-      --link-underline: oklch(75% 0.12 45 / 0.35);
-      --chip-bg: oklch(27% 0.035 295);
-      --chip-fg: oklch(86% 0.025 80);
-      --chip-border: oklch(35% 0.035 295);
-      --nav-sep: oklch(42% 0.03 295);
-      --scroll-thumb: oklch(89% 0.02 80 / 0.2);
-      --card-shadow: 0 12px 26px -16px oklch(0% 0 0 / 0.7);
-      --soft-hover: oklch(100% 0 0 / 0.09);
-      --cover-bg: oklch(15.5% 0.022 295);
-      --art-l1: 31%;
-      --art-l2: 21%;
-      --art-c: 0.07;
-      --art-ink: oklch(93% 0.035 85);
-      --art-moon: oklch(94% 0.06 88);
-      --art-glow: oklch(85% 0.09 85 / 0.14);
-      --art-stars:
-        radial-gradient(circle at 16% 24%, oklch(96% 0.035 92 / 0.85) 0.09rem, transparent 0.1rem),
-        radial-gradient(circle at 28% 78%, oklch(96% 0.035 92 / 0.5) 0.06rem, transparent 0.07rem),
-        radial-gradient(circle at 63% 14%, oklch(96% 0.035 92 / 0.6) 0.07rem, transparent 0.08rem),
-        radial-gradient(circle at 88% 70%, oklch(96% 0.035 92 / 0.45) 0.06rem, transparent 0.07rem);
-      --alert-l: 75%;
-      --backdrop: oklch(10% 0.02 295 / 0.5);
-      --sheet-shadow: -24px 0 60px -30px oklch(0% 0 0 / 0.8);
-      --pane-bg: #1E1E2E;
-      --pane-head: #191B28;
-      --pane-line: #2C2F42;
-      --pane-label: #878DA9;
-      --t-ink: #DDE0EA;
-      --t-com: #878DA9;
-      --t-kw: #A2B5FA;
-      --t-fn: #F7A87D;
-      --t-ty: #A9D5E3;
-      --t-str: #ABD695;
-      --t-con: #EDA8C2;
+      --paper: #171816;
+      --sheet: #232421;
+      --wash: #2A2B27;
+      --soft: #232421;
+      --soft-hover: #2A2B27;
+      --ink: #F2EFE4;
+      --ink-2: #B6B5AC;
+      --ink-3: #96978E;
+      --rule: #3A3B37;
+      --accent: #F0A27D;
+      --accent-hover: #F5B79B;
+      --link-underline: #F0A27D59;
+      --chip-bg: #2A2B27;
+      --chip-fg: #F2EFE4;
+      --chip-border: #3A3B37;
+      --nav-sep: #56574F;
+      --scroll-thumb: #F2EFE433;
+      --selection: #554632;
+      --lapis: #ACBFDE;
+      --tip: #9FCAB4;
+      --warn: #E4C283;
+      --card-shadow: 0 12px 26px -16px rgba(0 0 0 / 0.55);
+      --cover-bg: #232421;
+      --art-ink: var(--ink);
+      --backdrop: rgba(12 12 11 / 0.55);
+      --sheet-shadow: -24px 0 60px -30px rgba(0 0 0 / 0.7);
+      --pane-bg: #232421;
+      --pane-head: #1D1E1B;
+      --pane-line: #3A3B37;
+      --pane-label: #B6B5AC;
+      --t-ink: #F2EFE4;
+      --t-com: #96978E;
+      --t-kw: #ACBFDE;
+      --t-fn: #F0A27D;
+      --t-ty: #D8C7A1;
+      --t-str: #9FCAB4;
+      --t-con: #E4C283;
       --nav-h: 44px;
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
     }
     [data-theme="light"] {
       color-scheme: light;
-      --paper: oklch(96.5% 0.022 88);
-      --soft: oklch(100% 0 0 / 0.5);
-      --ink: oklch(27% 0.042 318);
-      --ink-2: oklch(40% 0.036 315);
-      --ink-3: oklch(53% 0.03 318);
-      --rule: oklch(87% 0.03 72);
-      --accent: oklch(50% 0.13 42);
-      --accent-hover: oklch(43% 0.145 40);
-      --link-underline: oklch(50% 0.13 42 / 0.32);
-      --chip-bg: oklch(93.5% 0.03 82);
-      --chip-fg: oklch(32% 0.045 318);
-      --chip-border: oklch(88.5% 0.03 78);
-      --nav-sep: oklch(76% 0.03 72);
-      --scroll-thumb: oklch(27% 0.042 318 / 0.22);
-      --card-shadow: 0 1px 3px oklch(27% 0.042 318 / 0.08), 0 14px 28px -16px oklch(27% 0.042 318 / 0.4);
-      --soft-hover: oklch(100% 0 0 / 0.85);
-      --cover-bg: oklch(92% 0.025 82);
-      --art-l1: 91%;
-      --art-l2: 85%;
-      --art-c: 0.05;
-      --art-ink: oklch(33% 0.06 318);
-      --art-moon: oklch(72% 0.12 70);
-      --art-glow: oklch(100% 0 0 / 0.55);
-      --art-stars: linear-gradient(transparent, transparent);
-      --alert-l: 52%;
-      --backdrop: oklch(27% 0.042 318 / 0.3);
-      --sheet-shadow: -16px 0 48px -24px oklch(27% 0.042 318 / 0.45);
+      --paper: #F8F6EF;
+      --sheet: #FFFDF8;
+      --wash: #EFEDE4;
+      --soft: #FFFDF8;
+      --soft-hover: #EFEDE4;
+      --ink: #262521;
+      --ink-2: #67655E;
+      --ink-3: #67655E;
+      --rule: #DEDBD1;
+      --accent: #994728;
+      --accent-hover: #7C371F;
+      --link-underline: #99472859;
+      --chip-bg: #EFEDE4;
+      --chip-fg: #262521;
+      --chip-border: #DEDBD1;
+      --nav-sep: #BDB9AD;
+      --scroll-thumb: #26252138;
+      --selection: #E6D7BC;
+      --lapis: #334969;
+      --tip: #376455;
+      --warn: #815E22;
+      --card-shadow: 0 1px 3px rgba(38 37 33 / 0.08), 0 14px 28px -16px rgba(38 37 33 / 0.35);
+      --cover-bg: #EFEDE4;
+      --art-ink: var(--ink);
+      --backdrop: rgba(38 37 33 / 0.32);
+      --sheet-shadow: -16px 0 48px -24px rgba(38 37 33 / 0.4);
     }
 
     html {
@@ -167,6 +153,7 @@
     }
     p a:hover, .link:hover { color: var(--accent-hover); text-decoration-color: currentColor; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    ::selection { background: var(--selection); color: var(--ink); }
     code {
       font-family: var(--font-mono);
       font-size: 0.85em;
@@ -206,7 +193,7 @@
     .stuck nav.scrolled { border-bottom-color: transparent; }
     #top-sentinel { position: absolute; top: 24px; width: 1px; height: 1px; pointer-events: none; }
     .nav-left { display: flex; align-items: baseline; gap: 0.5rem; }
-    .nav-logo { font-weight: 800; font-size: 1.15rem; letter-spacing: -0.03em; color: var(--ink); }
+    .nav-logo { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; letter-spacing: -0.02em; color: var(--ink); }
     .nav-logo:hover { color: var(--accent); }
     .nav-crumb { font-family: var(--font-mono); font-size: 0.82rem; color: var(--ink-3); }
     .nav-right { display: flex; align-items: center; gap: 1rem; }
@@ -238,7 +225,7 @@
       padding-top: calc(var(--nav-h) + clamp(2.5rem, 6vw, 4.5rem));
       padding-bottom: 1.5rem;
     }
-    h1 { font-weight: 800; font-size: clamp(2.5rem, 5vw, 3.5rem); letter-spacing: -0.03em; line-height: 1.05; }
+    h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.5rem, 5vw, 3.5rem); letter-spacing: -0.035em; line-height: 1.05; }
     .lede { max-width: 58ch; margin-top: 0.85rem; font-size: 1.1rem; color: var(--ink-2); text-wrap: pretty; }
     .lede code, .desc code, .publish code, .reader-desc code { padding-block: 0; line-height: 1; }
     .trust { max-width: 58ch; margin-top: 0.5rem; font-size: 0.9rem; color: var(--ink-3); text-wrap: pretty; }
@@ -345,7 +332,7 @@
       padding: 6px 6px 0.85rem;
       border: 1px solid transparent;
       border-radius: 12px;
-      background: var(--soft);
+      background: var(--sheet);
       /* clears the nav and the sticky toolbar when j/k moves focus */
       scroll-margin: calc(var(--nav-h) + 7rem) 0 1rem;
       transition: border-color 0.1s, box-shadow 0.1s, transform 0.1s;
@@ -383,10 +370,7 @@
       display: grid;
       place-items: center;
       padding: 1rem 12%;
-      background:
-        var(--art-stars),
-        radial-gradient(circle at 84% 22%, var(--art-glow), transparent 30%),
-        linear-gradient(155deg, oklch(var(--art-l1) var(--art-c) var(--hue)), oklch(var(--art-l2) var(--art-c) calc(var(--hue) + 40)));
+      background: var(--cover-bg);
     }
     .art::before {
       content: '';
@@ -396,13 +380,13 @@
       width: 1.05rem;
       height: 1.05rem;
       border-radius: 50%;
-      box-shadow: inset 0.3rem -0.2rem 0 0 var(--art-moon);
+      background: var(--accent);
     }
     .art span {
-      font-weight: 800;
+      font-family: var(--font-display);
+      font-weight: 400;
       font-size: clamp(1.1rem, 7.5cqi, 1.9rem);
-      line-height: 1.1;
-      letter-spacing: -0.03em;
+      line-height: 1.15;
       text-align: center;
       text-wrap: balance;
       overflow-wrap: anywhere;
@@ -557,7 +541,7 @@
     .md { line-height: 1.7; overflow-wrap: break-word; }
     .md > :first-child { margin-top: 0; }
     .md :is(p, ul, ol, dl, blockquote, details, .code, .table-wrap, video) { margin: 0 0 1rem; }
-    .md :is(h1, h2, h3, h4, h5, h6) { margin: 2rem 0 0.8rem; font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; scroll-margin-top: 1.5rem; }
+    .md :is(h1, h2, h3, h4, h5, h6) { margin: 2rem 0 0.8rem; font-family: var(--font-body); font-weight: 700; line-height: 1.25; letter-spacing: -0.015em; scroll-margin-top: 1.5rem; }
     .md :is(h1, h2) { padding-bottom: 0.35rem; border-bottom: 1px solid var(--rule); font-weight: 800; letter-spacing: -0.02em; }
     .md h1 { font-size: 1.85rem; }
     .md h2 { font-size: 1.4rem; }
@@ -576,16 +560,15 @@
     .md hr { height: 0; margin: 2rem 0; border: 0; border-top: 1px solid var(--rule); }
     .md blockquote { padding: 0.1rem 0 0.1rem 1rem; border-left: 3px solid var(--chip-border); color: var(--ink-2); }
     .md blockquote > :last-child, .md details > :last-child { margin-bottom: 0; }
-    .md .alert { border-left-color: oklch(var(--alert-l) 0.13 var(--alert-hue)); color: var(--ink); }
-    .md .alert-title { margin-bottom: 0.25rem; font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; color: oklch(var(--alert-l) 0.13 var(--alert-hue)); }
-    .md .alert-note { --alert-hue: 255; }
-    .md .alert-tip { --alert-hue: 150; }
-    .md .alert-important { --alert-hue: 305; }
-    .md .alert-warning { --alert-hue: 75; }
-    .md .alert-caution { --alert-hue: 25; }
+    .md .alert { border-left-color: var(--alert-color); color: var(--ink); }
+    .md .alert-title { margin-bottom: 0.25rem; font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; color: var(--alert-color); }
+    .md .alert-note { --alert-color: var(--lapis); }
+    .md .alert-tip { --alert-color: var(--tip); }
+    .md .alert-important, .md .alert-caution { --alert-color: var(--accent); }
+    .md .alert-warning { --alert-color: var(--warn); }
     .md .code { position: relative; }
     .md pre {
-      --scroll-thumb: oklch(100% 0 0 / 0.14);
+      --scroll-thumb: #F2EFE433;
       padding: 0.9rem 1rem;
       overflow-x: auto;
       border: 1px solid var(--pane-line);
@@ -623,14 +606,14 @@
     .md .table-wrap { overflow-x: auto; }
     .md table { border-collapse: collapse; font-size: 0.94rem; }
     .md :is(th, td) { padding: 0.4rem 0.8rem; border: 1px solid var(--rule); }
-    .md th { background: var(--soft); font-weight: 700; }
+    .md th { background: var(--wash); font-weight: 700; }
     .md td code { white-space: nowrap; }
     .md details { padding: 0.5rem 0.9rem; border: 1px solid var(--rule); border-radius: 8px; }
     .md summary { cursor: pointer; font-weight: 700; }
     .md details[open] > summary { margin-bottom: 0.6rem; }
     .md dt { font-weight: 700; }
     .md dd { margin-left: 1.25rem; }
-    .md mark { background: oklch(85% 0.12 90 / 0.4); color: inherit; }
+    .md mark { background: var(--selection); color: var(--ink); }
 
     footer {
       padding: clamp(3rem, 7vw, 5rem) 1.5rem clamp(1.5rem, 3vw, 2rem);
@@ -640,8 +623,13 @@
       color: var(--ink-3);
     }
     footer div + div { margin-top: 0.3rem; }
-    footer a { color: var(--ink-2); }
-    footer a:hover { color: var(--accent); }
+    footer a {
+      color: var(--ink-2);
+      text-decoration: underline;
+      text-decoration-color: var(--link-underline);
+      text-underline-offset: 2px;
+    }
+    footer a:hover { color: var(--accent); text-decoration-color: currentColor; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after, .reader::backdrop { animation: none !important; transition-duration: 0.01ms !important; }
@@ -680,8 +668,6 @@
     <a href="/docs/">Docs</a>
     <span class="nav-sep"></span>
     <a href="/plugins/" aria-current="page">Plugins</a>
-    <span class="nav-sep"></span>
-    <a href="https://discord.gg/8VKuA4naC3" target="_blank" rel="noopener" aria-label="Discord"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.317 4.369a19.79 19.79 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.249a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.036A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.009c.12.099.246.198.373.292a.077.077 0 01-.006.127c-.598.35-1.22.644-1.873.891a.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.056c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.028zM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg><span class="nav-label">Discord</span></a>
     <span class="nav-sep"></span>
     <a href="https://github.com/mounta11n/llamaki" target="_blank" rel="noopener" aria-label="GitHub"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg><span class="nav-label">GitHub</span></a>
     <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode" aria-keyshortcuts="t">
@@ -800,8 +786,6 @@
   const FILL_RATIO = [1.6, 2.5];
   const COVER_LOOKAHEAD = '600px';
   const PLAY_THRESHOLD = 0.4;
-  const ART_HUE_START = 250;
-  const ART_HUE_SPAN = 130;
   const DEFAULT_SORT = 'popular';
   const CLEAR_TOPIC = 'Clear topic filter';
   const COPY_LABEL = 'copy install';
@@ -991,10 +975,7 @@
   }, { rootMargin: COVER_LOOKAHEAD });
 
   function artFor(p) {
-    let hash = 0;
-    for (const c of p.full_name) hash = (hash * 31 + c.codePointAt(0)) >>> 0;
     const art = el('div', 'art');
-    art.style.setProperty('--hue', ART_HUE_START + hash % ART_HUE_SPAN);
     art.append(el('span', null, p.full_name.split('/')[1]));
     return art;
   }
