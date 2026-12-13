@@ -2518,11 +2518,26 @@ impl<'t> EventLoop<'t> {
                 self.open_editor(idx, &path);
             }
             Action::OpenUrl(url) => {
-                spawn_blocking(move || {
-                    if let Err(e) = open::that_detached(&url) {
+                if llamaki_providers::browser::browser_env_uses_tty() {
+                    let result = {
+                        let _pause = self.input.pause();
+                        terminal::teardown();
+                        let result = llamaki_providers::open_url(&url);
+                        terminal::resume(self.terminal);
+                        result
+                    };
+                    self.focus.on_resume();
+                    if let Err(e) = result {
                         warn!(error = %e, url, "failed to open browser");
                     }
-                });
+                } else {
+                    // A GUI launcher may wait on xdg-settings; keep it off the UI thread.
+                    drop(spawn_blocking(move || {
+                        if let Err(e) = llamaki_providers::open_url(&url) {
+                            warn!(error = %e, url, "failed to open browser");
+                        }
+                    }));
+                }
             }
             Action::EditInputInEditor => {
                 let current_text = self.sessions[idx].app.input_box.buffer.value();
